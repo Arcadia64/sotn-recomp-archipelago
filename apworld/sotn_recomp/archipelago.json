@@ -5,7 +5,5 @@
     "Arcadia64",
     "fdelduque"
   ],
-  "minimum_ap_version": "0.6.0",
-  "compatible_version": 6,
-  "build_version": 6
+  "minimum_ap_version": "0.6.0"
 }
