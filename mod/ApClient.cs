@@ -172,7 +172,7 @@ public static class ApClient
                 _scoutsFor = Identity(_seedName, _slot);
                 _connectionId++;
                 _offline = true;
-                _status = $"Offline: seed {_seedName} as {_slotName} from this PC (connect to send checks and receive items)";
+                _status = $"Offline as {_slotName}. Connect to sync.";
             }
             CheckTracker.Reset();
             return true;
@@ -209,7 +209,7 @@ public static class ApClient
         var addresses = ServerAddress.Parse(server);
         if (addresses == null)
         {
-            string problem = $"Couldn't read the server address \"{server.Trim()}\". It should look like archipelago.gg:38281";
+            string problem = $"Bad server address \"{server.Trim()}\". Example: archipelago.gg:38281";
             Log.Error(problem);
             SetState(ConnectionState.Disconnected, problem);
             return;
@@ -303,7 +303,7 @@ public static class ApClient
         if (socket == null)
         {
             if (!ct.IsCancellationRequested)
-                SetState(ConnectionState.Disconnected, $"Could not connect: {lastError?.Message}");
+                SetState(ConnectionState.Disconnected, $"Can't connect: {lastError?.Message}");
             return false;
         }
 
@@ -316,7 +316,7 @@ public static class ApClient
                 if (text == null) break;
                 HandleMessage(text);
             }
-            if (!ct.IsCancellationRequested) SetState(ConnectionState.Disconnected, "Server closed the connection");
+            if (!ct.IsCancellationRequested) SetState(ConnectionState.Disconnected, "Server closed");
         }
         catch (OperationCanceledException) { }
         catch (Exception ex)
@@ -457,7 +457,7 @@ public static class ApClient
         }
 
         CheckTracker.Reset();
-        SetState(ConnectionState.Connected, $"Connected as {_slotName} (slot {Slot})");
+        SetState(ConnectionState.Connected, $"Connected as {_slotName}");
         Log.Info($"connected: slot {Slot}, {CheckedCount}/{LocationCount} locations checked");
         _toasts.Enqueue(("Archipelago", $"Connected as {_slotName}", ToastSeconds));
 
@@ -512,7 +512,7 @@ public static class ApClient
         if (errors.Contains("InvalidGame"))
         {
             Log.Error($"that slot isn't a \"{GameName}\" slot: if it's Symphony of the Night, it was generated with fdelduque's world (for BizHawk); generate with sotn_recomp.apworld");
-            ShowToast("Archipelago", "That slot isn't for this game. Was it generated with sotn_recomp.apworld?");
+            ShowToast("Archipelago", "Wrong game for this slot. Generate with sotn_recomp.apworld.");
         }
         _refused = true;
         _cts?.Cancel();

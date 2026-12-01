@@ -135,7 +135,7 @@ static class SeedCache
         if (connected)
         {
             ApClient.Disconnect();
-            ApClient.ShowToast("Archipelago", "This save is from a different seed than the server's: playing it offline with its own seed. Connect to its server to sync.", 12f);
+            ApClient.ShowToast("Archipelago", "Save is from another seed. Playing it offline.", 12f);
         }
         if (!Load(link))
         {
@@ -143,7 +143,7 @@ static class SeedCache
             return false;
         }
         if (!connected)
-            ApClient.ShowToast("Archipelago", "Playing offline with this save's seed: checks are sent and items received once you connect.");
+            ApClient.ShowToast("Archipelago", "Playing offline. Connect to sync.");
         return true;
     }
 

@@ -56,10 +56,10 @@ static class ConnectGate
 
         if (!haveSeed)
             Tell(link == 0
-                ? "Connect to your Archipelago server to start: the game begins as soon as you're connected."
+                ? "Connect to start"
                 : connected
-                    ? "This save is from a different seed than the server's, and that seed isn't on this PC: connect to this save's server to play it."
-                    : "This save's seed isn't on this PC yet: connect to its Archipelago server to play it.");
+                    ? "This save is from another seed. Connect to its server."
+                    : "Connect to this save's server to play it");
         return false;
     }
 

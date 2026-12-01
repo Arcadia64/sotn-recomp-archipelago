@@ -1,555 +1,217 @@
-from BaseClasses import MultiWorld, Region
+"""The castle's regions, the connections between them, and which region each location is in.
+
+Like the location rules (Rules.py), the connections are data: the world builds its regions from them, and
+tools/gen_logic_data.py writes them into the mod for its map.
+"""
+import hashlib
+import json
+from typing import TYPE_CHECKING, Iterable, List, NamedTuple, Optional
+
+from BaseClasses import Region
+from rule_builder.options import OptionFilter
+from rule_builder.rules import HasAll, Rule, True_
 
 from .Locations import SotnLocation, locations, ZONE, LOCATION_TO_ABREV, KILL_DRACULA, DEFEAT_RICHTER
-from .Rules import sotn_has_flying, sotn_has_any, sotn_has_wolf, sotn_has_reverse, sotn_has_dracula
-from .Options import SOTNOptions, has_inverted_castle
+from .Options import has_inverted_castle
+from .Rules import (CAVERNS_DOOR_OPEN, COLOSSEUM_DOOR_OPEN, DRACULA, FLYING, GRAVITY_BOOTS_TRICK, INVERTED, JEWEL, JUMP,
+                    LEAP_OR_FLYING, alternatives, location_rule, with_options)
 from .data.Constants import EXTENSIONS
 from .data.Zones import INVERTED_ZONES
 
-# The keys of create_regions' tables that are the inverted castle's regions.
+if TYPE_CHECKING:
+    from . import SotnWorld
+
+START = "Menu"
+
+# Regions, by the zone number (data/Zones.py ZONE) of the locations in them. Olrox's Quarters, the Underground
+# Caverns, the Clock Tower and the Castle Keep are each split into parts (32-40).
+REGIONS = {
+    1: "Colosseum",
+    2: "Catacombs",
+    3: "Center Cube",
+    4: "Abandoned Mine",
+    5: "Royal Chapel",
+    7: "Long Library",
+    8: "Marble Gallery",
+    9: "Outer Wall",
+    11: "Castle Entrance",
+    14: "Alchemy Laboratory",
+    18: "Reverse Colosseum",
+    19: "Floating Catacombs",
+    20: "Reverse Center Cube",
+    21: "Cave",
+    22: "Anti-Chapel",
+    23: "Forbidden Library",
+    24: "Black Marble Gallery",
+    25: "Reverse Outer Wall",
+    26: "Death Wing's Lair",
+    27: "Reverse Entrance",
+    28: "Reverse Caverns",
+    29: "Necromancy Laboratory",
+    30: "Reverse Clock Tower",
+    31: "Reverse Castle Keep",
+    32: "Lower Underground Caverns",
+    33: "Upper Underground Caverns",
+    34: "Succubus Underground Caverns",
+    35: "Lower Olrox's Quarters",
+    36: "Upper Olrox's Quarters",
+    37: "Lower Clock Tower",
+    38: "Upper Clock Tower",
+    39: "Lower Castle Keep",
+    40: "Upper Castle Keep",
+}
+
+# The inverted castle's regions: not in a seed with goal defeat_richter.
 INVERTED_REGIONS = range(18, 32)
 
 
-def create_regions_no_logic(multiworld: MultiWorld, player: int, options: SOTNOptions) -> None:
-    open_no4 = options.caverns_back_door.value
-    open_are = options.colosseum_back_door.value
-    extension = options.item_pool.value
-    boss_locations = options.boss_drops.value
-    enemysanity = options.enemysanity.value
+class Connection(NamedTuple):
+    """A way from one region to another: what it takes (`rule`), and the options it's only there with (`when`)."""
+    source: str
+    target: str
+    rule: Rule = True_()
+    when: Iterable[OptionFilter] = ()
 
-    regions_dict = {
-        1: Region("Colosseum", player, multiworld),
-        2: Region("Catacombs", player, multiworld),
-        3: Region("Center Cube", player, multiworld),
-        4: Region("Abandoned Mine", player, multiworld),
-        5: Region("Royal Chapel", player, multiworld),
-        7: Region("Long Library", player, multiworld),
-        8: Region("Marble Gallery", player, multiworld),
-        9: Region("Outer Wall", player, multiworld),
-        # 10: Region("Olrox\'s Quarters", player, multiworld),
-        11: Region("Castle Entrance", player, multiworld),
-        # 13: Region("Underground Caverns", player, multiworld),
-        14: Region("Alchemy Laboratory", player, multiworld),
-        #  15: Region("Clock Tower", player, multiworld),
-        #  16: Region("Castle Keep", player, multiworld),
-        18: Region("Reverse Colosseum", player, multiworld),
-        19: Region("Floating Catacombs", player, multiworld),
-        20: Region("Reverse Center Cube", player, multiworld),
-        21: Region("Cave", player, multiworld),
-        22: Region("Anti-Chapel", player, multiworld),
-        23: Region("Forbidden Library", player, multiworld),
-        24: Region("Black Marble Gallery", player, multiworld),
-        25: Region("Reverse Outer Wall", player, multiworld),
-        26: Region("Death Wing\'s Lair", player, multiworld),
-        27: Region("Reverse Entrance", player, multiworld),
-        28: Region("Reverse Caverns", player, multiworld),
-        29: Region("Necromancy Laboratory", player, multiworld),
-        30: Region("Reverse Clock Tower", player, multiworld),
-        31: Region("Reverse Castle Keep", player, multiworld),
-        32: Region("Lower Underground Caverns", player, multiworld),
-        33: Region("Upper Underground Caverns", player, multiworld),
-        34: Region("Succubus Underground Caverns", player, multiworld),
-        35: Region("Lower Olrox\'s Quarters", player, multiworld),
-        36: Region("Upper Olrox\'s Quarters", player, multiworld),
-        37: Region("Lower Clock Tower", player, multiworld),
-        38: Region("Upper Clock Tower", player, multiworld),
-        39: Region("Lower Castle Keep", player, multiworld),
-        40: Region("Upper Castle Keep", player, multiworld)
-    }
 
+CONNECTIONS: List[Connection] = [
+    Connection(START, "Castle Entrance"),
+
+    Connection("Castle Entrance", "Alchemy Laboratory"),
+    Connection("Castle Entrance", "Lower Underground Caverns", when=CAVERNS_DOOR_OPEN),
+
+    Connection("Alchemy Laboratory", "Marble Gallery"),
+    Connection("Alchemy Laboratory", "Royal Chapel", JEWEL),
+
+    Connection("Marble Gallery", "Lower Olrox's Quarters", JUMP),
+    Connection("Marble Gallery", "Center Cube", HasAll("Gold ring", "Silver ring")),
+    Connection("Marble Gallery", "Upper Underground Caverns", JEWEL),
+    Connection("Marble Gallery", "Outer Wall"),
+
+    Connection("Outer Wall", "Long Library"),
+    Connection("Outer Wall", "Lower Clock Tower"),
+
+    # Over the bridge that falls away underfoot: a second jump clears each part.
+    Connection("Lower Clock Tower", "Upper Clock Tower", LEAP_OR_FLYING | GRAVITY_BOOTS_TRICK),
+    Connection("Upper Clock Tower", "Lower Castle Keep"),
+    Connection("Lower Castle Keep", "Upper Castle Keep", FLYING),
+    Connection("Upper Castle Keep", "Reverse Castle Keep", INVERTED),
+    Connection("Lower Castle Keep", "Royal Chapel"),
+
+    Connection("Royal Chapel", "Colosseum", when=COLOSSEUM_DOOR_OPEN),
+    Connection("Royal Chapel", "Lower Castle Keep"),
+
+    Connection("Lower Underground Caverns", "Upper Underground Caverns", FLYING),
+
+    Connection("Lower Olrox's Quarters", "Colosseum"),
+    Connection("Lower Olrox's Quarters", "Royal Chapel"),
+    Connection("Lower Olrox's Quarters", "Upper Olrox's Quarters", FLYING),
+
+    Connection("Colosseum", "Royal Chapel"),
+    Connection("Colosseum", "Lower Olrox's Quarters"),
+
+    Connection("Upper Olrox's Quarters", "Lower Olrox's Quarters"),
+
+    Connection("Upper Underground Caverns", "Lower Underground Caverns"),
+    Connection("Upper Underground Caverns", "Succubus Underground Caverns", FLYING),
+    Connection("Upper Underground Caverns", "Abandoned Mine", LEAP_OR_FLYING),
+
+    Connection("Abandoned Mine", "Catacombs"),
+
+    # The whole inverted castle is open from its Keep; Dracula waits in its centre.
+    *[Connection("Reverse Castle Keep", name, DRACULA if name == "Reverse Center Cube" else True_())
+      for number, name in REGIONS.items() if number in INVERTED_REGIONS and name != "Reverse Castle Keep"],
+]
+
+_BOSS_ROOMS = {
+    "DRE": "Upper Underground Caverns",   # Nightmare (the Succubus)
+    "BO0": "Upper Olrox's Quarters",      # Olrox
+    "BO1": "Catacombs",                   # Legion
+    "BO2": "Colosseum",                   # Werewolf & Minotaur
+    "BO3": "Upper Underground Caverns",   # Scylla
+    "BO4": "Outer Wall",                  # Doppleganger 10
+    "BO5": "Royal Chapel",                # Hippogryph
+    "BO7": "Abandoned Mine",              # Cerberus
+    "RBO0": "Reverse Colosseum",          # Trio
+    "RBO1": "Necromancy Laboratory",      # Beezlebub
+    "RBO2": "Cave",                       # Death
+    "RBO3": "Anti-Chapel",                # Medusa
+    "RBO4": "Reverse Outer Wall",         # Creature
+    "RBO5": "Reverse Caverns",            # Doppleganger 40
+    "RBO7": "Death Wing's Lair",          # Akmodan II
+    "RBO8": "Floating Catacombs",         # Galamoth
+}
+_ZONE_REGIONS = {ZONE[key]: region for key, region in _BOSS_ROOMS.items()}
+_ZONE_REGIONS[ZONE["NP3"]] = "Castle Entrance"  # the Castle Entrance after visiting the Alchemy Laboratory
+
+_LOWER_OLROX = {"NO2_Broadsword_4", "NO2_Onyx_5", "NO2_Cheese_6", "NO2_Spectral sword_enemy", "NO2_Blade_enemy",
+                "NO2_Hammer_enemy"}
+_LOWER_CAVERNS = {"NO4_Shiitake_35", "NO4_Life Vessel_6", "Merman statue", "NO4_Frozen shade_enemy"}
+_LOWER_CLOCK_TOWER = {"NZ1_Pentagram_1", "NZ1_Magic missile_0"}
+_LOWER_KEEP = {"TOP_Tyrfing_3", "TOP_Turquoise_0", "TOP_Turkey_1", "Leap stone"}
+
+
+def region_of(name: str, inverted_castle: bool = True) -> Optional[str]:
+    """The region a location is in; None if it's only in the inverted castle and the seed doesn't have one."""
+    spot = LOCATION_TO_ABREV[name]
+    for zone in locations[name]["zones"]:
+        if zone in INVERTED_ZONES and not inverted_castle:
+            continue
+        if zone == ZONE["NO2"]:
+            return "Lower Olrox's Quarters" if spot in _LOWER_OLROX else "Upper Olrox's Quarters"
+        if zone == ZONE["NO4"]:
+            if spot in _LOWER_CAVERNS:
+                return "Lower Underground Caverns"
+            return "Succubus Underground Caverns" if "Succubus" in name else "Upper Underground Caverns"
+        if zone == ZONE["NZ1"]:
+            return "Lower Clock Tower" if spot in _LOWER_CLOCK_TOWER else "Upper Clock Tower"
+        if zone == ZONE["TOP"]:
+            return "Lower Castle Keep" if spot in _LOWER_KEEP else "Upper Castle Keep"
+        return _ZONE_REGIONS.get(zone) or REGIONS[zone]
+    return None
+
+
+def goal_location(inverted_castle: bool) -> tuple:
+    """(event location, its region): Dracula, or Richter in the room past the Upper Castle Keep's stairs."""
+    return (KILL_DRACULA, "Reverse Center Cube") if inverted_castle else (DEFEAT_RICHTER, "Upper Castle Keep")
+
+
+def logic_fingerprint() -> str:
+    """A short hash of all the logic. It goes in slot data, and the mod has the one its copy of the rules was
+    made from (mod/LogicData.g.cs): if they differ, the mod's map doesn't claim to know what's in reach."""
+    def plain(rule: Rule) -> list:
+        return sorted(sorted(map(list, way)) for way in alternatives(rule))
+
+    logic = [[c.source, c.target, plain(with_options(c.rule, c.when))] for c in CONNECTIONS]
+    logic += [[data["ap_id"], region_of(name), plain(location_rule(name))] for name, data in locations.items()]
+    return hashlib.sha1(json.dumps(logic).encode()).hexdigest()[:12]
+
+
+def create_regions(world: "SotnWorld") -> None:
+    multiworld, player, options = world.multiworld, world.player, world.options
     inverted_castle = has_inverted_castle(options)
-    if not inverted_castle:
-        for k in INVERTED_REGIONS:
-            del regions_dict[k]
 
-    name_to_region = {value.name: value for key, value in regions_dict.items()}
+    regions = {START: Region(START, player, multiworld)}
+    for number, name in REGIONS.items():
+        if inverted_castle or number not in INVERTED_REGIONS:
+            regions[name] = Region(name, player, multiworld)
 
-    menu = Region("Menu", player, multiworld)
-    multiworld.regions.append(menu)
-    no3 = name_to_region["Castle Entrance"]
-    menu.connect(no3)
+    for connection in CONNECTIONS:
+        if connection.source in regions and connection.target in regions:
+            # Not created when its rule can never hold with this seed's options.
+            world.create_entrance(regions[connection.source], regions[connection.target],
+                                  with_options(connection.rule, connection.when))
 
-    # Entrance
-    lno4 = name_to_region["Lower Underground Caverns"]
-    nz0 = name_to_region["Alchemy Laboratory"]
-    no3.connect(nz0)
-    if open_no4:
-        no3.connect(lno4)
+    pool = EXTENSIONS[options.item_pool.value]
+    for name, data in locations.items():
+        region_name = region_of(name, inverted_castle)
+        if region_name is None:
+            continue
+        if (LOCATION_TO_ABREV[name] in pool or (options.boss_drops.value and data.get("boss"))
+                or (options.enemysanity.value and data.get("enemy"))):
+            region = regions[region_name]
+            region.locations.append(SotnLocation(player, name, data["ap_id"], region))
 
-    # Entrance -> Alchemy Laboratory
-    no0 = name_to_region["Marble Gallery"]
-    dai = name_to_region["Royal Chapel"]
-    nz0.connect(no0)
-    nz0.connect(dai)
+    goal, goal_region = goal_location(inverted_castle)
+    regions[goal_region].locations.append(SotnLocation(player, goal, None, regions[goal_region]))
 
-    # Alchemy Laboratory -> Marble Galley
-    lno2 = name_to_region["Lower Olrox\'s Quarters"]
-    cen = name_to_region["Center Cube"]
-    uno4 = name_to_region["Upper Underground Caverns"]
-    no1 = name_to_region["Outer Wall"]
-    no0.connect(lno2)
-    no0.connect(cen)
-    no0.connect(uno4)
-    no0.connect(no1)
-
-    # Marble Gallery -> Outer Wall
-    lib = name_to_region["Long Library"]
-    lnz1 = name_to_region["Lower Clock Tower"]
-    no1.connect(lib)
-    no1.connect(lnz1)
-
-    # Outer Wall -> Lower Clock Tower
-    unz1 = name_to_region["Upper Clock Tower"]
-    lnz1.connect(unz1)
-
-    # Lower Clock Tower -> Upper Clock Tower
-    ltop = name_to_region["Lower Castle Keep"]
-    unz1.connect(ltop)
-
-    # Upper Clock Tower -> Lower Castle Keep
-    utop = name_to_region["Upper Castle Keep"]
-    ltop.connect(utop)
-
-    # Upper Castle Keep -> Reverse Castle Keep
-    if inverted_castle:
-        rtop = name_to_region["Reverse Castle Keep"]
-        utop.connect(rtop)
-
-    # Lower Castle Keep -> Royal Chapel
-    ltop.connect(dai)
-
-    # Royal Chapel -> Colosseum
-    are = name_to_region["Colosseum"]
-    if open_are:
-        dai.connect(are)
-
-    # Royal Chapel -> Lower Castle Keep
-    dai.connect(ltop)
-
-    # Entrance -> Lower Underground Caverns
-    lno4.connect(uno4)
-
-    # Marble Gallery -> Lower Olrox's Quarters
-    uno2 = name_to_region["Upper Olrox\'s Quarters"]
-    lno2.connect(are)
-    lno2.connect(dai)
-    lno2.connect(uno2)
-
-    # Colosseum
-    are.connect(dai)
-    are.connect(lno2)
-
-    # Upper Olrox's Quarters
-    uno2.connect(lno2)
-
-    # Upper Underground Caverns -> Lower Underground Caverns
-    uno4.connect(lno4)
-    # Upper Underground Caverns -> Succubus Underground Caverns
-    sno4 = name_to_region["Succubus Underground Caverns"]
-    uno4.connect(sno4)
-
-    # Upper Underground Caverns -> Abandoned Mine
-    chi = name_to_region["Abandoned Mine"]
-    if open_no4:
-        uno4.connect(chi)
-    else:
-        uno4.connect(chi)
-
-    # Abandoned Mine -> Catacombs
-    cat = name_to_region["Catacombs"]
-    chi.connect(cat)
-
-    # Connect every reverse region to RTOP
-    for k, v in regions_dict.items():
-        if k == 20:
-            rtop.connect(v)
-        elif (17 < k < 32) and k != 31:
-            rtop.connect(v)
-
-    added_locations = []
-    # Add locations
-    for k, v in locations.items():
-        for zone in v["zones"]:
-            if zone in INVERTED_ZONES and not inverted_castle:
-                continue
-            loc = LOCATION_TO_ABREV[k]
-            if zone == ZONE["NO2"]:
-                # Olrox's Quarters
-                if loc in ["NO2_Broadsword_4", "NO2_Onyx_5", "NO2_Cheese_6", "NO2_Spectral sword_enemy",
-                           "NO2_Blade_enemy", "NO2_Hammer_enemy"]:
-                    region = name_to_region["Lower Olrox\'s Quarters"]
-                else:
-                    region = name_to_region["Upper Olrox\'s Quarters"]
-            elif zone == ZONE["NO4"]:
-                # Underground Caverns
-                if loc in ["NO4_Shiitake_35", "NO4_Life Vessel_6", "Merman statue", "NO4_Frozen shade_enemy"]:
-                    region = name_to_region["Lower Underground Caverns"]
-                elif "Succubus" in k:
-                    region = name_to_region["Succubus Underground Caverns"]
-                else:
-                    region = name_to_region["Upper Underground Caverns"]
-            elif zone == ZONE["NZ1"]:
-                # Clock Tower
-                if loc == "NZ1_Pentagram_1" or loc == "NZ1_Magic missile_0":
-                    region = name_to_region["Lower Clock Tower"]
-                else:
-                    region = name_to_region["Upper Clock Tower"]
-            elif zone == ZONE["TOP"]:
-                # Castle Keep
-                if loc == "TOP_Tyrfing_3" or loc == "TOP_Turquoise_0" or loc == "TOP_Turkey_1" or loc == "Leap stone":
-                    region = name_to_region["Lower Castle Keep"]
-                else:
-                    region = name_to_region["Upper Castle Keep"]
-            elif zone == ZONE["NP3"]:
-                # Castle Entrance (after visiting Alchemy Laboratory)
-                region = name_to_region["Castle Entrance"]
-            elif zone == ZONE["DRE"]:
-                # Nightmare
-                region = name_to_region["Upper Underground Caverns"]
-            elif zone == ZONE["BO0"]:
-                # Olrox
-                region = name_to_region["Upper Olrox\'s Quarters"]
-            elif zone == ZONE["BO1"]:
-                # Legion
-                region = name_to_region["Catacombs"]
-            elif zone == ZONE["BO2"]:
-                # Werewolf & Minotaur
-                region = name_to_region["Colosseum"]
-            elif zone == ZONE["BO3"]:
-                # Scylla
-                region = name_to_region["Upper Underground Caverns"]
-            elif zone == ZONE["BO4"]:
-                # Dopp10
-                region = name_to_region["Outer Wall"]
-            elif zone == ZONE["BO5"]:
-                # Hippogryph
-                region = name_to_region["Royal Chapel"]
-            elif zone == ZONE["BO7"]:
-                # Cerberus
-                region = name_to_region["Abandoned Mine"]
-            elif zone == ZONE["RBO0"]:
-                # Trio
-                region = name_to_region["Reverse Colosseum"]
-            elif zone == ZONE["RBO1"]:
-                # Beezlebub
-                region = name_to_region["Necromancy Laboratory"]
-            elif zone == ZONE["RBO2"]:
-                # Death
-                region = name_to_region["Cave"]
-            elif zone == ZONE["RBO3"]:
-                # Medusa
-                region = name_to_region["Anti-Chapel"]
-            elif zone == ZONE["RBO4"]:
-                # Creature
-                region = name_to_region["Reverse Outer Wall"]
-            elif zone == ZONE["RBO5"]:
-                # Dopp40
-                region = name_to_region["Reverse Caverns"]
-            elif zone == ZONE["RBO7"]:
-                # Akmodan II
-                region = name_to_region["Death Wing\'s Lair"]
-            elif zone == ZONE["RBO8"]:
-                # Galamoth
-                region = name_to_region["Floating Catacombs"]
-            else:
-                region = regions_dict[zone]
-
-            if k not in added_locations:
-                if loc in EXTENSIONS[extension]:
-                    region.locations.append(SotnLocation(player, k, v["ap_id"], region))
-                    added_locations.append(k)
-                else:
-                    if boss_locations:
-                        if "boss" in v and v["boss"]:
-                            region.locations.append(SotnLocation(player, k, v["ap_id"], region))
-                            added_locations.append(k)
-                    if enemysanity:
-                        if "enemy" in v and v["enemy"]:
-                            region.locations.append(SotnLocation(player, k, v["ap_id"], region))
-                            added_locations.append(k)
-
-    # Add the goal: Dracula, or Richter (in the room past the Upper Castle Keep's stairs)
-    if inverted_castle:
-        region = name_to_region["Reverse Center Cube"]
-        region.locations.append(SotnLocation(player, KILL_DRACULA, None, region))
-    else:
-        region = name_to_region["Upper Castle Keep"]
-        region.locations.append(SotnLocation(player, DEFEAT_RICHTER, None, region))
-
-    # Append regions to the multiworld
-    for region in regions_dict.values():
-        multiworld.regions.append(region)
-
-
-def create_regions(multiworld: MultiWorld, player: int, options: SOTNOptions) -> None:
-    open_no4 = options.caverns_back_door.value
-    open_are = options.colosseum_back_door.value
-    extension = options.item_pool.value
-    boss_locations = options.boss_drops.value
-    enemysanity = options.enemysanity.value
-
-    regions_dict = {
-        1: Region("Colosseum", player, multiworld),
-        2: Region("Catacombs", player, multiworld),
-        3: Region("Center Cube", player, multiworld),
-        4: Region("Abandoned Mine", player, multiworld),
-        5: Region("Royal Chapel", player, multiworld),
-        7: Region("Long Library", player, multiworld),
-        8: Region("Marble Gallery", player, multiworld),
-        9: Region("Outer Wall", player, multiworld),
-        # 10: Region("Olrox\'s Quarters", player, multiworld),
-        11: Region("Castle Entrance", player, multiworld),
-        # 13: Region("Underground Caverns", player, multiworld),
-        14: Region("Alchemy Laboratory", player, multiworld),
-        #  15: Region("Clock Tower", player, multiworld),
-        #  16: Region("Castle Keep", player, multiworld),
-        18: Region("Reverse Colosseum", player, multiworld),
-        19: Region("Floating Catacombs", player, multiworld),
-        20: Region("Reverse Center Cube", player, multiworld),
-        21: Region("Cave", player, multiworld),
-        22: Region("Anti-Chapel", player, multiworld),
-        23: Region("Forbidden Library", player, multiworld),
-        24: Region("Black Marble Gallery", player, multiworld),
-        25: Region("Reverse Outer Wall", player, multiworld),
-        26: Region("Death Wing\'s Lair", player, multiworld),
-        27: Region("Reverse Entrance", player, multiworld),
-        28: Region("Reverse Caverns", player, multiworld),
-        29: Region("Necromancy Laboratory", player, multiworld),
-        30: Region("Reverse Clock Tower", player, multiworld),
-        31: Region("Reverse Castle Keep", player, multiworld),
-        32: Region("Lower Underground Caverns", player, multiworld),
-        33: Region("Upper Underground Caverns", player, multiworld),
-        34: Region("Succubus Underground Caverns", player, multiworld),
-        35: Region("Lower Olrox\'s Quarters", player, multiworld),
-        36: Region("Upper Olrox\'s Quarters", player, multiworld),
-        37: Region("Lower Clock Tower", player, multiworld),
-        38: Region("Upper Clock Tower", player, multiworld),
-        39: Region("Lower Castle Keep", player, multiworld),
-        40: Region("Upper Castle Keep", player, multiworld)
-    }
-
-    inverted_castle = has_inverted_castle(options)
-    if not inverted_castle:
-        for k in INVERTED_REGIONS:
-            del regions_dict[k]
-
-    name_to_region = {value.name: value for key, value in regions_dict.items()}
-
-    menu = Region("Menu", player, multiworld)
-    multiworld.regions.append(menu)
-    no3 = name_to_region["Castle Entrance"]
-    menu.connect(no3)
-
-    # Entrance
-    lno4 = name_to_region["Lower Underground Caverns"]
-    nz0 = name_to_region["Alchemy Laboratory"]
-    no3.connect(nz0)
-    if open_no4:
-        no3.connect(lno4)
-
-    # Entrance -> Alchemy Laboratory
-    no0 = name_to_region["Marble Gallery"]
-    dai = name_to_region["Royal Chapel"]
-    nz0.connect(no0)
-    nz0.connect(dai, rule=lambda state: state.has("Jewel of open", player))
-
-    # Alchemy Laboratory -> Marble Galley
-    lno2 = name_to_region["Lower Olrox\'s Quarters"]
-    cen = name_to_region["Center Cube"]
-    uno4 = name_to_region["Upper Underground Caverns"]
-    no1 = name_to_region["Outer Wall"]
-    no0.connect(lno2, rule=lambda state: sotn_has_any(state, player))
-    no0.connect(cen, rule=lambda state: state.has("Gold ring", player) and state.has("Silver ring", player))
-    no0.connect(uno4, rule=lambda state: state.has("Jewel of open", player))
-    no0.connect(no1)
-
-    # Marble Gallery -> Outer Wall
-    lib = name_to_region["Long Library"]
-    lnz1 = name_to_region["Lower Clock Tower"]
-    no1.connect(lib)
-    no1.connect(lnz1)
-
-    # Outer Wall -> Lower Clock Tower
-    unz1 = name_to_region["Upper Clock Tower"]
-    lnz1.connect(unz1, rule=lambda state: sotn_has_any(state, player))
-
-    # Lower Clock Tower -> Upper Clock Tower
-    ltop = name_to_region["Lower Castle Keep"]
-    unz1.connect(ltop)
-
-    # Upper Clock Tower -> Lower Castle Keep
-    utop = name_to_region["Upper Castle Keep"]
-    ltop.connect(utop, rule=lambda state: sotn_has_flying(state, player))
-
-    # Upper Castle Keep -> Reverse Castle Keep
-    if inverted_castle:
-        rtop = name_to_region["Reverse Castle Keep"]
-        utop.connect(rtop, rule=lambda state: sotn_has_reverse(state, player))
-
-    # Lower Castle Keep -> Royal Chapel
-    ltop.connect(dai)
-
-    # Royal Chapel -> Colosseum
-    are = name_to_region["Colosseum"]
-    if open_are:
-        dai.connect(are)
-
-    # Royal Chapel -> Lower Castle Keep
-    dai.connect(ltop)
-
-    # Entrance -> Lower Underground Caverns
-    lno4.connect(uno4, rule=lambda state: sotn_has_flying(state, player))
-
-    # Marble Gallery -> Lower Olrox's Quarters
-    uno2 = name_to_region["Upper Olrox\'s Quarters"]
-    lno2.connect(are)
-    lno2.connect(dai)
-    lno2.connect(uno2, rule=lambda state: sotn_has_flying(state, player))
-
-    # Colosseum
-    are.connect(dai)
-    are.connect(lno2)
-
-    # Upper Olrox's Quarters
-    uno2.connect(lno2)
-
-    # Upper Underground Caverns -> Lower Underground Caverns
-    uno4.connect(lno4)
-    # Upper Underground Caverns -> Succubus Underground Caverns
-    sno4 = name_to_region["Succubus Underground Caverns"]
-    uno4.connect(sno4, rule=lambda state: sotn_has_flying(state, player))
-
-    # Upper Underground Caverns -> Abandoned Mine
-    chi = name_to_region["Abandoned Mine"]
-    if open_no4:
-        uno4.connect(chi, rule=lambda state: sotn_has_flying(state, player) or ((state.has("Leap stone", player) or
-                                                                                 sotn_has_wolf(state, player))))
-    else:
-        uno4.connect(chi, rule=lambda state: (sotn_has_flying(state, player) or sotn_has_wolf(state, player) or
-                                              state.has("Leap stone", player)))
-
-    # Abandoned Mine -> Catacombs
-    cat = name_to_region["Catacombs"]
-    chi.connect(cat)
-
-    # Connect every reverse region to RTOP
-    for k, v in regions_dict.items():
-        if k == 20:
-            rtop.connect(v, rule=lambda state: sotn_has_dracula(state, player))
-        elif (17 < k < 32) and k != 31:
-            rtop.connect(v)
-
-    added_locations = []
-    # Add locations
-    for k, v in locations.items():
-        for zone in v["zones"]:
-            if zone in INVERTED_ZONES and not inverted_castle:
-                continue
-            loc = LOCATION_TO_ABREV[k]
-            if zone == ZONE["NO2"]:
-                # Olrox's Quarters
-                if loc in ["NO2_Broadsword_4", "NO2_Onyx_5", "NO2_Cheese_6", "NO2_Spectral sword_enemy",
-                           "NO2_Blade_enemy", "NO2_Hammer_enemy"]:
-                    region = name_to_region["Lower Olrox\'s Quarters"]
-                else:
-                    region = name_to_region["Upper Olrox\'s Quarters"]
-            elif zone == ZONE["NO4"]:
-                # Underground Caverns
-                if loc in ["NO4_Shiitake_35", "NO4_Life Vessel_6", "Merman statue", "NO4_Frozen shade_enemy"]:
-                    region = name_to_region["Lower Underground Caverns"]
-                elif "Succubus" in k:
-                    region = name_to_region["Succubus Underground Caverns"]
-                else:
-                    region = name_to_region["Upper Underground Caverns"]
-            elif zone == ZONE["NZ1"]:
-                # Clock Tower
-                if loc == "NZ1_Pentagram_1" or loc == "NZ1_Magic missile_0":
-                    region = name_to_region["Lower Clock Tower"]
-                else:
-                    region = name_to_region["Upper Clock Tower"]
-            elif zone == ZONE["TOP"]:
-                # Castle Keep
-                if loc == "TOP_Tyrfing_3" or loc == "TOP_Turquoise_0" or loc == "TOP_Turkey_1" or loc == "Leap stone":
-                    region = name_to_region["Lower Castle Keep"]
-                else:
-                    region = name_to_region["Upper Castle Keep"]
-            elif zone == ZONE["NP3"]:
-                # Castle Entrance (after visiting Alchemy Laboratory)
-                region = name_to_region["Castle Entrance"]
-            elif zone == ZONE["DRE"]:
-                # Nightmare
-                region = name_to_region["Upper Underground Caverns"]
-            elif zone == ZONE["BO0"]:
-                # Olrox
-                region = name_to_region["Upper Olrox\'s Quarters"]
-            elif zone == ZONE["BO1"]:
-                # Legion
-                region = name_to_region["Catacombs"]
-            elif zone == ZONE["BO2"]:
-                # Werewolf & Minotaur
-                region = name_to_region["Colosseum"]
-            elif zone == ZONE["BO3"]:
-                # Scylla
-                region = name_to_region["Upper Underground Caverns"]
-            elif zone == ZONE["BO4"]:
-                # Dopp10
-                region = name_to_region["Outer Wall"]
-            elif zone == ZONE["BO5"]:
-                # Hippogryph
-                region = name_to_region["Royal Chapel"]
-            elif zone == ZONE["BO7"]:
-                # Cerberus
-                region = name_to_region["Abandoned Mine"]
-            elif zone == ZONE["RBO0"]:
-                # Trio
-                region = name_to_region["Reverse Colosseum"]
-            elif zone == ZONE["RBO1"]:
-                # Beezlebub
-                region = name_to_region["Necromancy Laboratory"]
-            elif zone == ZONE["RBO2"]:
-                # Death
-                region = name_to_region["Cave"]
-            elif zone == ZONE["RBO3"]:
-                # Medusa
-                region = name_to_region["Anti-Chapel"]
-            elif zone == ZONE["RBO4"]:
-                # Creature
-                region = name_to_region["Reverse Outer Wall"]
-            elif zone == ZONE["RBO5"]:
-                # Dopp40
-                region = name_to_region["Reverse Caverns"]
-            elif zone == ZONE["RBO7"]:
-                # Akmodan II
-                region = name_to_region["Death Wing\'s Lair"]
-            elif zone == ZONE["RBO8"]:
-                # Galamoth
-                region = name_to_region["Floating Catacombs"]
-
-            else:
-                region = regions_dict[zone]
-
-            if k not in added_locations:
-                if loc in EXTENSIONS[extension]:
-                    region.locations.append(SotnLocation(player, k, v["ap_id"], region))
-                    added_locations.append(k)
-                else:
-                    if boss_locations:
-                        if "boss" in v and v["boss"]:
-                            region.locations.append(SotnLocation(player, k, v["ap_id"], region))
-                            added_locations.append(k)
-                    if enemysanity:
-                        if "enemy" in v and v["enemy"]:
-                            region.locations.append(SotnLocation(player, k, v["ap_id"], region))
-                            added_locations.append(k)
-
-    # Add the goal: Dracula, or Richter (in the room past the Upper Castle Keep's stairs)
-    if inverted_castle:
-        region = name_to_region["Reverse Center Cube"]
-        region.locations.append(SotnLocation(player, KILL_DRACULA, None, region))
-    else:
-        region = name_to_region["Upper Castle Keep"]
-        region.locations.append(SotnLocation(player, DEFEAT_RICHTER, None, region))
-
-    # Append regions to the multiworld
-    for region in regions_dict.values():
-        multiworld.regions.append(region)
+    multiworld.regions += regions.values()

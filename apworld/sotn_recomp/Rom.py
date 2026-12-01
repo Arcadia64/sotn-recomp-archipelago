@@ -1,7 +1,7 @@
 import struct
 import math
 
-from typing import TYPE_CHECKING, List
+from typing import TYPE_CHECKING, Callable, Dict, List, NamedTuple, Tuple
 from worlds.AutoWorld import World
 from worlds.Files import APTokenMixin, APTokenTypes
 from BaseClasses import Item, ItemClassification
@@ -22,10 +22,21 @@ if TYPE_CHECKING:
 class SotnPatchData(APTokenMixin):
     """Everything this world changes in the game, as writes into the US disc image (raw 2352-byte-sector
     offsets), in AP's token format. Upstream wrote these into a BizHawk patch file; here they stay in
-    memory and Recomp.py turns them into the mod's per-file payload."""
+    memory. Each write is one of three kinds, and only the last is sent to the mod (Recomp.py):
+      PLACED  which item is at each spot: the mod works these out from what the server says is there;
+      FIXED   option tweaks, the same bytes in every seed with that option value: the mod carries them
+              (FIXED_PATCHES below, written into mod/OptionPatches.g.cs);
+      ROLLED  this seed's random rolls and enemy stats."""
+    PLACED, FIXED, ROLLED = "placed", "fixed", "rolled"
 
     def __init__(self) -> None:
         self._tokens = []
+        self.kinds: List[str] = []  # one per token
+        self.kind = self.ROLLED
+
+    def write_token(self, token_type, offset, data) -> None:
+        super().write_token(token_type, offset, data)
+        self.kinds.append(self.kind)
 
 
 def apply_acessibility_patches(patch: SotnPatchData):
@@ -690,8 +701,8 @@ def write_tokens(world: "SotnWorld", patch: SotnPatchData):
     options_dict = world.options.as_dict(*option_names)
     randomize_items = options_dict["randomize_other_items"]
 
-    # Patch Maria dialog to prevent player stuck after Hippogryph
-    patch.write_token(APTokenTypes.WRITE, 0x0632f4cc, (0x1000000b).to_bytes(4, "little"))  # je, r0, r0
+    # ---- Which item is at each spot (PLACED) ----
+    patch.kind = SotnPatchData.PLACED
 
     relics_vlad = ["Heart of vlad", "Tooth of vlad", "Rib of vlad", "Ring of vlad", "Eye of vlad"]
     local_relics = {}
@@ -1207,6 +1218,9 @@ def write_tokens(world: "SotnWorld", patch: SotnPatchData):
                 start_address += 1
         # Don't need to terminate. 23 bytes remaining
 
+    # ---- This seed's random rolls and enemy stats (ROLLED), in the order the random numbers are drawn ----
+    patch.kind = SotnPatchData.ROLLED
+
     # Randomize items
     non_locations = {}
     offset_locations = {}
@@ -1255,44 +1269,15 @@ def write_tokens(world: "SotnWorld", patch: SotnPatchData):
         else:
             write_tile_id(loc[1]["zones"], loc[1]["index"], item_id, patch)
 
-    """
-    The flag that get set on NO4 switch: 0x03be1c and the instruction is jz, r2, 80181230 on 0x5430404 we patched
-    to jne r0, r0 so it never branch.
-
-    The flag that get set on ARE switch: 0x03be9d and the instruction is jz, r2, 801b6f84 on 0x440110c we patched
-    to jne r0, r0 so it never branch.
-
-    The flag that get set on NO2 switch: 0x03be4c and the instruction is jz, r2, 801c1028 on 0x46c0968 we patched
-    to jne r0, r0 so it never branch.
-    """
-    if options_dict["caverns_back_door"] != 0:
-        if options_dict["caverns_back_door"] == 1:
-            patch.write_token(APTokenTypes.WRITE, 0x05430404, (0x14000005).to_bytes(4, "little"))
-        if options_dict["caverns_back_door"] == 2:
-            patch.write_token(APTokenTypes.WRITE, 0x4ba8798, (0x14000005).to_bytes(4, "little"))
-            patch.write_token(APTokenTypes.WRITE, 0x05430404, (0x14000005).to_bytes(4, "little"))
-
-    if options_dict["colosseum_back_door"]:
-        patch.write_token(APTokenTypes.WRITE, 0x0440110c, (0x14000066).to_bytes(4, "little"))
-
-    """
-    The instruction that check relics of Vlad is jnz r2, 801c1790 we gonna change to je r0, r0 so it's always 
-    branch. ROM is @ 0x4fcf7b4 and RAM is @ 0x801c132c
-    """
-    #if options_dict["goal"] == 3 or options_dict["goal"] == 5:
-    #    patch.write_token(APTokenTypes.WRITE, 0x04fcf7b4, (0x10000118).to_bytes(4, "little"))
-
     enemy_mod = 0
     shop_price_min = -10
     shop_price_max = -10
-    drop_mod = 0
 
     if options_dict["difficulty"] != 1:
         if options_dict["difficulty"] == 0:
             enemy_mod = 50 / 100
             shop_price_min = 50
             shop_price_max = 75
-            drop_mod = 3
         elif options_dict["difficulty"] == 2:
             enemy_mod = 150 / 100
             shop_price_min = 100
@@ -1308,53 +1293,8 @@ def write_tokens(world: "SotnWorld", patch: SotnPatchData):
     if enemy_mod != 0 or options_dict["random_enemy_stats"]:
         enemy_stat_rando(enemy_mod, options_dict["random_enemy_stats"], world, patch)
 
-    if options_dict["drop_rate"] != 0:
-        drop_mod = options_dict["drop_rate"]
-
-    if drop_mod != 0:
-        # Upstream passed options_dict["drop_rate"] here, which is 0 for easy difficulty with drop_mod
-        # left at normal: every drop rate became 0 instead of the easy-difficulty drop boost.
-        modify_drop(drop_mod, patch)
-
-    if options_dict["infinite_wing_smash"]:
-        # Wing smash timer
-        # Thanks Forat Negre for the info on that
-        # @ RAM 1173c8
-        patch.write_token(APTokenTypes.WRITE, 0x00134990, (0x00000000).to_bytes(4, "little"))
-
     if options_dict["random_starting_equipment"]:
         randomize_starting_equipment(world, patch)
-
-    if options_dict["skip_prologue"]:
-        no_prologue(patch)
-
-    map_colors_value = options_dict["map_color"]
-    if map_colors_value != 0:
-        map_color(map_colors_value, patch)
-
-    alucard_palette_value = options_dict["alucard_palette"]
-    if alucard_palette_value != 0:
-        alucard_palette(alucard_palette_value, patch)
-
-    alucard_liner(options_dict["cape_lining"], patch)
-
-    if options_dict["magic_vessels"]:
-        magic_max(patch)
-
-    if options_dict["no_screen_freezes"]:
-        anti_freeze(patch)
-
-    if options_dict["keep_starting_equipment"]:
-        my_purse(patch)
-
-    if options_dict["fast_warp"]:
-        fast_warp(patch)
-
-    if options_dict["open_shortcuts"]:
-        unlocked_patches(patch)
-
-    if options_dict["relic_surprise"]:
-        surprise_patches(patch)
 
     if options_dict["random_shop_prices"]:
         shop_price_min = 50
@@ -1364,9 +1304,6 @@ def write_tokens(world: "SotnWorld", patch: SotnPatchData):
 
     if options_dict["starting_area"] != 0:
         start_room_rando(options_dict["starting_area"], world, patch)
-
-    if options_dict["inverted_library_card"]:
-        rlib_card(patch)
 
     if options_dict["random_music"]:
         randomize_music(world, patch)
@@ -1381,9 +1318,6 @@ def write_tokens(world: "SotnWorld", patch: SotnPatchData):
         randomize_dracula_cape(world, patch)
         randomize_maria_color(world, patch)
 
-    if options_dict["skip_clock_tower_puzzle"]:
-        single_hit_gears(patch)
-
     drops = enemy_drops_mode(world.options)
     if drops:
         randomize_drop(drops, world, patch)
@@ -1391,9 +1325,96 @@ def write_tokens(world: "SotnWorld", patch: SotnPatchData):
     if options_dict["candle_drops"]:
         randomize_candles(options_dict["candle_drops"], world, patch)
 
-    apply_acessibility_patches(patch)
-    rando_func_master(0, patch)
+    # ---- Option tweaks (FIXED) ----
+    patch.kind = SotnPatchData.FIXED
+    for fixed in fixed_patches(options_dict):
+        fixed.write(patch)
 
+
+class FixedPatch(NamedTuple):
+    """An option tweak: the same bytes in every seed where the options match."""
+    name: str
+    when: Tuple[Dict[str, int], ...]  # written if the seed's options match any of these ({} = always)
+    write: Callable[[SotnPatchData], None]
+
+
+def _maria_dialog(patch: SotnPatchData) -> None:
+    # Patch Maria dialog to prevent player stuck after Hippogryph
+    patch.write_token(APTokenTypes.WRITE, 0x0632f4cc, (0x1000000b).to_bytes(4, "little"))  # je, r0, r0
+
+
+# The flag that get set on NO4 switch: 0x03be1c and the instruction is jz, r2, 80181230 on 0x5430404 we patched
+# to jne r0, r0 so it never branch.
+#
+# The flag that get set on ARE switch: 0x03be9d and the instruction is jz, r2, 801b6f84 on 0x440110c we patched
+# to jne r0, r0 so it never branch.
+#
+# The flag that get set on NO2 switch: 0x03be4c and the instruction is jz, r2, 801c1028 on 0x46c0968 we patched
+# to jne r0, r0 so it never branch.
+def _caverns_back_door(patch: SotnPatchData) -> None:
+    patch.write_token(APTokenTypes.WRITE, 0x05430404, (0x14000005).to_bytes(4, "little"))
+
+
+def _caverns_back_door_from_start(patch: SotnPatchData) -> None:
+    patch.write_token(APTokenTypes.WRITE, 0x4ba8798, (0x14000005).to_bytes(4, "little"))
+    patch.write_token(APTokenTypes.WRITE, 0x05430404, (0x14000005).to_bytes(4, "little"))
+
+
+def _colosseum_back_door(patch: SotnPatchData) -> None:
+    patch.write_token(APTokenTypes.WRITE, 0x0440110c, (0x14000066).to_bytes(4, "little"))
+
+
+def _infinite_wing_smash(patch: SotnPatchData) -> None:
+    # Wing smash timer
+    # Thanks Forat Negre for the info on that
+    # @ RAM 1173c8
+    patch.write_token(APTokenTypes.WRITE, 0x00134990, (0x00000000).to_bytes(4, "little"))
+
+
+def _on(option: str, value: int = 1) -> Tuple[Dict[str, int], ...]:
+    return ({option: value},)
+
+
+ALWAYS: Tuple[Dict[str, int], ...] = ({},)
+
+# Every option tweak. tools/gen_option_patches.py writes their bytes into mod/OptionPatches.g.cs, and the mod
+# applies the ones whose `when` matches the seed's options, so none of this is sent in slot data.
+FIXED_PATCHES: List[FixedPatch] = [
+    FixedPatch("maria_dialog", ALWAYS, _maria_dialog),
+    FixedPatch("caverns_back_door", _on("caverns_back_door", 1), _caverns_back_door),
+    FixedPatch("caverns_back_door_from_start", _on("caverns_back_door", 2), _caverns_back_door_from_start),
+    FixedPatch("colosseum_back_door", _on("colosseum_back_door"), _colosseum_back_door),
+    # Enemies drop more often: drop_rate, or difficulty easy with drop_rate left at normal. Upstream passed
+    # drop_rate itself, which is 0 for easy difficulty: every drop rate became 0 instead of the easy boost.
+    FixedPatch("drop_rate_increased", _on("drop_rate", 1), lambda patch: modify_drop(1, patch)),
+    FixedPatch("drop_rate_abundant", _on("drop_rate", 2), lambda patch: modify_drop(2, patch)),
+    FixedPatch("drop_rate_guaranteed", ({"drop_rate": 3}, {"drop_rate": 0, "difficulty": 0}),
+               lambda patch: modify_drop(3, patch)),
+    FixedPatch("infinite_wing_smash", _on("infinite_wing_smash"), _infinite_wing_smash),
+    FixedPatch("skip_prologue", _on("skip_prologue"), lambda patch: no_prologue(patch)),
+    *[FixedPatch(f"map_color_{value}", _on("map_color", value), lambda patch, value=value: map_color(value, patch))
+      for value in range(1, 10)],
+    *[FixedPatch(f"alucard_palette_{value}", _on("alucard_palette", value),
+                 lambda patch, value=value: alucard_palette(value, patch)) for value in range(1, 8)],
+    *[FixedPatch(f"cape_lining_{value}", _on("cape_lining", value),
+                 lambda patch, value=value: alucard_liner(value, patch)) for value in range(0, 5)],
+    FixedPatch("magic_vessels", _on("magic_vessels"), lambda patch: magic_max(patch)),
+    FixedPatch("no_screen_freezes", _on("no_screen_freezes"), lambda patch: anti_freeze(patch)),
+    FixedPatch("keep_starting_equipment", _on("keep_starting_equipment"), lambda patch: my_purse(patch)),
+    FixedPatch("fast_warp", _on("fast_warp"), lambda patch: fast_warp(patch)),
+    FixedPatch("open_shortcuts", _on("open_shortcuts"), lambda patch: unlocked_patches(patch)),
+    FixedPatch("relic_surprise", _on("relic_surprise"), lambda patch: surprise_patches(patch)),
+    FixedPatch("inverted_library_card", _on("inverted_library_card"), lambda patch: rlib_card(patch)),
+    FixedPatch("skip_clock_tower_puzzle", _on("skip_clock_tower_puzzle"), lambda patch: single_hit_gears(patch)),
+    FixedPatch("accessibility", ALWAYS, lambda patch: apply_acessibility_patches(patch)),
+    FixedPatch("randomizer_functions", ALWAYS, lambda patch: rando_func_master(0, patch)),
+]
+
+
+def fixed_patches(option_values: Dict[str, int]) -> List[FixedPatch]:
+    """The option tweaks a seed with these option values gets."""
+    return [fixed for fixed in FIXED_PATCHES
+            if any(all(option_values[name] == value for name, value in case.items()) for case in fixed.when)]
 
 
 def random_color(world: "SotnWorld") -> int:

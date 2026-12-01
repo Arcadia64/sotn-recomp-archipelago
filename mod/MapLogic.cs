@@ -6,26 +6,28 @@ using System.Text.Json.Nodes;
 
 namespace SotnArchipelago;
 
-// The seed's logic, as the AP world exported it (slot_data["recomp"]["logic"], apworld Logic.py), and which
-// locations the player can reach in logic with what they have. A rule is a list of item sets and holds if
-// the player has every item of any one set ([[]] = always, [] = never). The same rules the seed was
-// generated with; tools/verify_logic.py checks the export against Archipelago's own reachability.
+// Which locations the player can reach in logic with what they have, for the map. The rules are the AP
+// world's own, built into the mod (LogicData) and resolved with the seed's options. Seeds from worlds before
+// 0.6 carry their rules in slot data instead (slot_data["recomp"]["logic"]), and those are used as they are.
 static class MapLogic
 {
-    sealed record Rules(
-        string Start,
-        Dictionary<string, List<(string Target, string[][] Sets)>> Exits,
-        Dictionary<long, (string Region, string[][] Sets)> Locations);
-
-    static Rules? _rules;
+    static LogicData.SeedRules? _rules;
+    static bool _otherVersion;
     static int _rulesFor = -1;
     static (int Connection, int Received, int Checked) _computedFor = (-1, -1, -1);
     static HashSet<long> _reachable = [];
 
-    // Whether this seed has the logic (seeds from before the export don't).
+    // Whether the logic of this seed is known (not for a seed whose world this mod can't read).
     public static bool Available
     {
         get { Refresh(); return _rules != null; }
+    }
+
+    // The seed was made with other rules than this mod's copy (another version of the world), so the map
+    // doesn't show what's in reach.
+    public static bool OtherVersion
+    {
+        get { Refresh(); return _otherVersion; }
     }
 
     // Locations reachable in logic now, checked or not.
@@ -39,7 +41,14 @@ static class MapLogic
         int connection = ApClient.ConnectionId;
         if (_rulesFor != connection) // slot data arrives with each new connection
         {
-            _rules = Parse(ApClient.SlotData?["recomp"]?["logic"] as JsonObject);
+            var logic = (ApClient.SlotData?["recomp"] as JsonObject)?["logic"];
+            string? fingerprint = logic is JsonValue v && v.TryGetValue<string>(out var text) ? text : null;
+            _otherVersion = fingerprint != null && fingerprint != LogicData.Fingerprint;
+            _rules = logic is JsonObject sent ? Parse(sent)
+                   : fingerprint == LogicData.Fingerprint ? LogicData.For(name => ApClient.OptionInt(name))
+                   : null;
+            if (_otherVersion)
+                Log.Error($"map: this seed's logic ({fingerprint}) isn't this mod's ({LogicData.Fingerprint}): the world and the mod are different versions, so the map doesn't show what's in reach");
             _rulesFor = connection;
             _computedFor = (-1, -1, -1);
         }
@@ -47,7 +56,7 @@ static class MapLogic
         var key = (connection, received.Length, ApClient.CheckedCount);
         if (key == _computedFor) return;
         _computedFor = key;
-        _reachable = _rules == null ? [] : Solve(_rules, Items(received));
+        _reachable = _rules == null ? [] : LogicData.Reachable(_rules, Items(received));
     }
 
     // What the player has: everything the server sent (other worlds' finds, starting items) and our own
@@ -63,33 +72,9 @@ static class MapLogic
         return names;
     }
 
-    // Rules only ever need items, never other regions, so one pass over the region graph is enough.
-    static HashSet<long> Solve(Rules rules, HashSet<string> items)
+    // Rules sent by a world before 0.6: {"start", "regions": {region: [[target, sets]]}, "locations": {id: [region, sets]}}
+    static LogicData.SeedRules? Parse(JsonObject json)
     {
-        bool Holds(string[][] sets) => sets.Any(set => set.All(items.Contains));
-
-        var regions = new HashSet<string> { rules.Start };
-        var queue = new Queue<string>(regions);
-        while (queue.Count > 0)
-        {
-            if (!rules.Exits.TryGetValue(queue.Dequeue(), out var exits)) continue;
-            foreach (var (target, sets) in exits)
-                if (!regions.Contains(target) && Holds(sets))
-                {
-                    regions.Add(target);
-                    queue.Enqueue(target);
-                }
-        }
-
-        var reachable = new HashSet<long>();
-        foreach (var (id, (region, sets)) in rules.Locations)
-            if (regions.Contains(region) && Holds(sets)) reachable.Add(id);
-        return reachable;
-    }
-
-    static Rules? Parse(JsonObject? json)
-    {
-        if (json == null) return null;
         try
         {
             var exits = new Dictionary<string, List<(string, string[][])>>();
@@ -98,7 +83,7 @@ static class MapLogic
             var locations = new Dictionary<long, (string, string[][])>();
             foreach (var (id, entry) in json["locations"]!.AsObject())
                 locations[long.Parse(id)] = (entry![0]!.GetValue<string>(), Sets(entry[1]));
-            return new Rules(json["start"]!.GetValue<string>(), exits, locations);
+            return new LogicData.SeedRules(json["start"]!.GetValue<string>(), exits, locations);
         }
         catch (Exception ex)
         {

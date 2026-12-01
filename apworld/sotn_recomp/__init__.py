@@ -7,12 +7,11 @@ from Options import AssembleOptions
 
 from .Items import SotnItem, items, relic_table, item_id_to_name, JUNK_ITEMS, swap_in_powerful
 from .Locations import locations, SotnLocation, KILL_DRACULA, DEFEAT_RICHTER, INVERTED_RELICS
-from .Regions import create_regions, create_regions_no_logic
-from .Rules import set_rules, set_no_logic_rules
+from .Regions import create_regions, logic_fingerprint
+from .Rules import set_rules
 from .Options import SOTNOptions, StartingArea, has_inverted_castle, sotn_option_groups
 from .Rom import SotnPatchData, write_tokens
 from .Recomp import recomp_payload
-from .Logic import export_logic
 from .Groups import ITEM_GROUPS, LOCATION_GROUPS
 from .data.Constants import GAME_NAME
 
@@ -210,24 +209,18 @@ class SotnWorld(World):
         return self.random.choice(JUNK_ITEMS)
 
     def create_regions(self) -> None:
-        if self.options.no_logic.value:
-            create_regions_no_logic(self.multiworld, self.player, self.options)
-        else:
-            create_regions(self.multiworld, self.player, self.options)
+        create_regions(self)
 
     def create_event(self, name: str) -> Item:
         return SotnItem(name, ItemClassification.progression, None, self.player)
 
     def set_rules(self):
-        if self.options.no_logic.value:
-            set_no_logic_rules(self.multiworld, self.player, self.options)
-        else:
-            set_rules(self.multiworld, self.player, self.options)
+        set_rules(self)
 
     def pre_output(self) -> None:
         # The game changes, worked out once (with this world's random rolls) for fill_slot_data. Not in
-        # post_fill: progression balancing runs after that and can still move items, and the mod takes this
-        # world's own items from these writes (the server doesn't send a player their own items).
+        # post_fill: progression balancing runs after that and can still move items, and tools/verify_payload.py
+        # compares the placement in these writes with what the mod works out from the final one.
         self.sotn_patch = SotnPatchData()
         write_tokens(self, self.sotn_patch)
 
@@ -239,14 +232,14 @@ class SotnWorld(World):
         slot_data["open_no4"] = self.options.caverns_back_door.value
         slot_data["open_are"] = self.options.colosseum_back_door.value
         slot_data["boss_locations"] = self.options.boss_drops.value
-        # The patch's writes for the SymphonyRecomp mod, which applies them to RAM as files load.
+        # This seed's random rolls, the one part of the game changes the mod can't work out itself (Recomp.py).
         slot_data["recomp"] = recomp_payload(self.sotn_patch)
-        # The logic as data, for the mod's map (Logic.py).
-        slot_data["recomp"]["logic"] = export_logic(self.multiworld, self.player)
+        # Which rules this seed was made with: the mod's map has its own copy of them (Regions.py).
+        slot_data["recomp"]["logic"] = logic_fingerprint()
         return slot_data
 
     def generate_output(self, output_directory: str) -> None:
-        # Nothing to hand out: the mod gets everything from slot_data when it connects.
+        # Nothing to hand out: the mod gets what it needs from the server when it connects.
         if os.environ.get(DEBUG_TOKENS_ENV):
             out_file_name = self.multiworld.get_out_file_name_base(self.player)
             with open(os.path.join(output_directory, f"{out_file_name}.sotn_tokens"), "wb") as f:

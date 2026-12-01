@@ -30,7 +30,7 @@ public sealed class MapPanel : IPanel
     const uint DotOutline = 0xFF101010, Background = 0xFF140A08, UnexploredWalls = 0x55FFFFFF;
 
     enum View { WhereIAm, Castle, Inverted }
-    static readonly string[] ViewNames = ["Where I am", "Castle", "Inverted castle"];
+    static readonly string[] ViewNames = ["Current castle", "Castle", "Inverted castle"];
 
     const string ViewKey = "Archipelago.Map.View", CheckedKey = "Archipelago.Map.ShowChecked", ItemsKey = "Archipelago.Map.ShowItems";
     const string UnexploredKey = "Archipelago.Map.WholeCastle", CountsKey = "Archipelago.Map.ShowCounts";
@@ -71,7 +71,7 @@ public sealed class MapPanel : IPanel
         LayoutKeeper.Report(Name);
 
         if (!ApClient.HasSeed)
-            ImGui.TextDisabled("Connect to see your seed's locations.");
+            ImGui.TextDisabled("Not connected");
         else
         {
             RefreshSpots();
@@ -101,19 +101,18 @@ public sealed class MapPanel : IPanel
         int views = CheckTracker.RichterIsGoal ? (int)View.Inverted : ViewNames.Length;
         if (view >= views) view = (int)View.Castle;
         bool changed = ImGui.Combo("##view", ref view, ViewNames, views);
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Which castle to show: the one you're in, or either.");
         ImGui.SameLine();
-        changed |= ImGui.Checkbox("Show unexplored rooms", ref _showUnexplored);
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip("On: the rooms you haven't explored yet are drawn faintly, with their locations. Off: only the rooms you've explored and their locations, as on the pause map.");
+        changed |= ImGui.Checkbox("Unexplored", ref _showUnexplored);
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Rooms you haven't visited");
         ImGui.SameLine();
-        changed |= ImGui.Checkbox("Show checked", ref _showChecked);
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Also show locations you've already checked (grey).");
+        changed |= ImGui.Checkbox("Checked", ref _showChecked);
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Locations already checked");
         ImGui.SameLine();
-        changed |= ImGui.Checkbox("Show what's there", ref _showItems);
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Spoilers: when you hover a location, say which item is there and whose it is.");
+        changed |= ImGui.Checkbox("Spoilers", ref _showItems);
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Item names on hover");
         ImGui.SameLine();
-        changed |= ImGui.Checkbox("Show progress", ref _showCounts);
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Above the map: how many locations you've checked, and how many of the rest you can reach now.");
+        changed |= ImGui.Checkbox("Progress", ref _showCounts);
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Counts above the map");
         if (!changed) return;
         _view = (View)view;
         var settings = ModSettings.View;
@@ -138,13 +137,13 @@ public sealed class MapPanel : IPanel
             else { left++; if (reach) inLogic++; }
         }
 
-        ImGui.Text($"{ApClient.CheckedCount} of {ApClient.LocationCount} checked");
+        ImGui.Text($"{ApClient.CheckedCount} / {ApClient.LocationCount} checked");
         if (logic)
         {
             ImGui.SameLine();
             ImGui.TextDisabled("|");
             ImGui.SameLine();
-            ImGui.Text($"{inLogic} of the {left} left reachable now" + (enemies > 0 ? $"; enemies: {enemiesInLogic} of {enemies}" : ""));
+            ImGui.Text($"{inLogic} / {left} in reach" + (enemies > 0 ? $", enemies {enemiesInLogic} / {enemies}" : ""));
         }
 
         // The colours explained, with the other window options.
@@ -156,13 +155,14 @@ public sealed class MapPanel : IPanel
         if (UiOptions.Show && ImGui.IsItemHovered())
         {
             ImGui.BeginTooltip();
-            Legend(logic ? InLogic : NoLogic, logic ? "Reachable now" : "Not checked");
-            if (logic) Legend(OutOfLogic, "Blocked: needs items you don't have yet");
+            Legend(logic ? InLogic : NoLogic, logic ? "In reach" : "Not checked");
+            if (logic) Legend(OutOfLogic, "Out of reach");
             Legend(Checked, "Checked");
-            Legend(0xFFFFFFFF, "You are here", square: true);
+            Legend(0xFFFFFFFF, "You", square: true);
             ImGui.EndTooltip();
         }
-        if (!logic) ImGui.TextDisabled("This seed has no logic data, so reachability isn't shown.");
+        if (MapLogic.OtherVersion) ImGui.TextDisabled("No logic: mod and apworld versions differ");
+        else if (!logic) ImGui.TextDisabled("No logic for this seed");
     }
 
     static void Legend(uint colour, string label, bool square = false)
@@ -279,7 +279,7 @@ public sealed class MapPanel : IPanel
         foreach (long id in _menuIds)
         {
             string name = LocationData.Get(id)?.Name ?? $"Location {id}";
-            if (ImGui.MenuItem($"Ask for a hint: {name}", "", false, connected)) ApClient.Say($"!hint_location {name}");
+            if (ImGui.MenuItem($"Hint: {name}", "", false, connected)) ApClient.Say($"!hint_location {name}");
         }
         ImGui.EndPopup();
     }
@@ -299,7 +299,7 @@ public sealed class MapPanel : IPanel
             if (!open) text += " (checked)";
             ImGui.TextColored(ImGui.ColorConvertU32ToFloat4(colour), text);
         }
-        if (ids.Any(ApClient.IsMissing)) ImGui.TextDisabled("Right-click to ask for a hint.");
+        if (ids.Any(ApClient.IsMissing)) ImGui.TextDisabled("Right-click for a hint");
         ImGui.EndTooltip();
     }
 

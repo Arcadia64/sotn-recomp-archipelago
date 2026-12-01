@@ -7,8 +7,19 @@ your disc.
 
 The apworld is fdelduque's SotN world with some fixes. After Archipelago places the items, the apworld works out
 every change the original BizHawk patch would have made to the disc (item tables, relic spots, drops, option
-tweaks). Instead of writing a patch file, it stores those changes in the slot data. It also exports the logic so
-the in-game map can show what's reachable.
+tweaks). There's no patch file, and most of those changes aren't sent anywhere, because the mod can work them
+out itself:
+
+- which item is at each spot: the server tells the mod what's at each of your locations;
+- option tweaks like skipping the prologue or the map colour: the mod has the bytes for each option value, taken
+  from the apworld's own patch code when the mod is built.
+
+What the mod can't work out is the seed's random rolls: enemy stats, drops, shop stock and prices, colours, music,
+starting equipment and so on. Those go into the slot data, packed into one string. A seed without any of those
+options sends only its options.
+
+The logic is written with Archipelago's Rule Builder. The mod has a copy of the rules for its map, also made when
+the mod is built, and the slot data has a short fingerprint of the rules so the mod can tell if its copy matches.
 
 ## In game
 
@@ -16,9 +27,13 @@ When you connect, the mod gets the slot data, what's at each of your locations, 
 saves a copy in `archipelago-seeds` so you can play offline later.
 
 SymphonyRecomp lets mods hook the game's functions. Every time a stage loads, the mod writes that stage's changes
-into memory, so the game finds the seed's items where the vanilla ones would be. Items for other players are
-swapped for a placeholder that's drawn as an AP badge. Picking one up sends the check instead of giving you
-anything.
+into memory: the item placement, then the option tweaks, then the seed's rolls. The game ends up with the same
+bytes the BizHawk patch would have put on the disc, and finds the seed's items where the vanilla ones would be.
+Items for other players are swapped for a placeholder that's drawn as an AP badge. Picking one up sends the
+check instead of giving you anything.
+
+Seeds made with a version before 0.6 carry the whole patch and the logic in their slot data. The mod still reads
+those.
 
 Checks come from the game's own flags: items picked up, walls broken, boss kill times, the enemy list for
 enemysanity, and Dracula or Richter for the goal. The mod reads them a few times a second and sends anything new, so nothing
@@ -40,8 +55,8 @@ already gone off are counted in the offline copy, not the save, so loading an ol
 
 ## The windows
 
-- **Map:** location positions come from the game's stage data, reachability from the exported logic, and
-  explored rooms from the pause map.
+- **Map:** location positions come from the game's stage data, reachability from the mod's copy of the logic and
+  the seed's options, and explored rooms from the pause map.
 - **Item tracker:** reads your save, or what the server says you've collected when you're not in game.
 - **Text client:** shows the server's messages and your hints.
 
@@ -61,7 +76,7 @@ already gone off are counted in the offline copy, not the save, so loading an ol
 
 `tools/` has offline tests that check:
 - the mod places items exactly like the original patch;
-- the slot data matches what the apworld generates;
+- what the mod builds from a seed (placement, option tweaks and rolls) is byte for byte the apworld's whole patch;
 - the map's logic matches Archipelago's;
 - every option generates;
 - progression balancing doesn't break anything.

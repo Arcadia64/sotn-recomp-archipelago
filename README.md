@@ -4,8 +4,8 @@ Castlevania: Symphony of the Night for [Archipelago](https://archipelago.gg), ru
 [SymphonyRecomp](https://github.com/BlackLabelHQ/SymphonyRecomp) instead of BizHawk. No emulator, and your disc
 doesn't get patched. The mod sets up your seed while the game runs.
 
-It's based on fdelduque's SotN apworld, with the same items, locations and logic, plus a shorter goal and optional
-traps.
+It's based on fdelduque's SotN apworld, with the same items and locations, plus a shorter goal and optional traps.
+Its logic doesn't expect movement tricks unless you turn them on (`tricks_in_logic`).
 
 If you find a bug, please open an [issue](../../issues).
 
@@ -14,7 +14,7 @@ If you find a bug, please open an [issue](../../issues).
 ## Requirements
 
 - SymphonyRecomp v1.1.2p or newer, set up with your own US disc image (SLUS-00067)
-- Archipelago 0.6.0 or newer
+- Archipelago 0.6.7 or newer
 - The mod (`sotn-archipelago-mod.zip`) and the apworld (`sotn_recomp.apworld`) from the
   [latest release](../../releases/latest)
 
@@ -40,6 +40,9 @@ your PC, so you can keep playing offline. Everything syncs when you reconnect.
 
 The goal is beating Dracula, or with `goal: defeat_richter`, beating Richter in the Castle Keep for a shorter game
 (no inverted castle).
+
+With DeathLink on, a death that comes from another player reloads your last save right after the death animation,
+without the Game Over screen. "On death" in the Connection window changes that.
 
 ## AP items
 
@@ -70,7 +73,7 @@ The [SotN PopTracker pack](https://github.com/Michpem/SOTN-AP-MapTracker) also w
 
 ## Compared to the BizHawk version
 
-Both versions share their items, locations and logic, and the PopTracker pack works with either. If you play on
+Both versions share their items and locations, and the PopTracker pack works with either. If you play on
 BizHawk, fdelduque's version is the one to use. This one is for playing on SymphonyRecomp, and it adds a few
 things along the way:
 
@@ -80,6 +83,7 @@ things along the way:
 - Offline play, with saves tied to their seed
 - Reworded option names and some fixes (see the [changelog](CHANGELOG.md))
 - A shorter goal (`goal: defeat_richter`) and traps (`trap_percentage`)
+- Logic without movement tricks by default (`tricks_in_logic` turns them on)
 
 ## What the mod changes
 

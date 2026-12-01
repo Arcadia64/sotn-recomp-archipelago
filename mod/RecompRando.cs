@@ -40,7 +40,7 @@ static class RecompRando
             m.WriteU8(PresetAddr, 0);
             ClearSaveStamp();
             Log.Info("the recomp's own randomizer was switched off: this game uses the Archipelago seed");
-            ApClient.ShowToast("Archipelago", "The recomp's own Randomizer is off while playing an Archipelago seed (it would replace the seed's items).", 10f);
+            ApClient.ShowToast("Archipelago", "Built-in Randomizer turned off for this seed", 10f);
         }
 
         bool startRoutine = m.ReadU32(StartRoutineAddr) == StartRoutineWord0 && m.ReadU32(StartRoutineAddr + 4) == StartRoutineWord1;

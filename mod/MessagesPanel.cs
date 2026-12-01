@@ -19,11 +19,11 @@ public sealed class MessagesPanel : IPanel
     const string FilterKey = "Archipelago.Messages.";
     static readonly (Messages.Kind Kind, string Label, string Tip, bool Default)[] Filters =
     [
-        (Messages.Kind.Chat, "Chat", "What players say.", true),
-        (Messages.Kind.MyItem, "My items", "Items you found for others, and items others found for you.", true),
-        (Messages.Kind.OtherItem, "Others' items", "Items found and sent between other players.", false),
-        (Messages.Kind.Hint, "Hints", "Hints as they're given out.", true),
-        (Messages.Kind.Server, "Server", "Players joining and leaving, goals, releases, DeathLink.", true),
+        (Messages.Kind.Chat, "Chat", "Player messages", true),
+        (Messages.Kind.MyItem, "My items", "Items you sent or received", true),
+        (Messages.Kind.OtherItem, "Others' items", "Items between other players", false),
+        (Messages.Kind.Hint, "Hints", "New hints", true),
+        (Messages.Kind.Server, "Server", "Joins, goals, releases, DeathLink", true),
     ];
 
     readonly bool[] _show;
@@ -127,7 +127,7 @@ public sealed class MessagesPanel : IPanel
         if (_refocus) { ImGui.SetKeyboardFocusHere(); _refocus = false; }
         float button = ImGui.CalcTextSize("Send").X + ImGui.GetStyle().FramePadding.X * 2 + ImGui.GetStyle().ItemSpacing.X;
         ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X - button);
-        string hint = connected ? "Chat, or a command: !hint <item>, !remaining, !release, !help" : "Connect to chat and send commands";
+        string hint = connected ? "Message or !command" : "Not connected";
         bool enter = ImGui.InputTextWithHint("##say", hint, ref _input, 512, ImGuiInputTextFlags.EnterReturnsTrue);
         ImGui.SameLine();
         bool send = ImGui.Button("Send");
@@ -207,7 +207,7 @@ public sealed class MessagesPanel : IPanel
     {
         if (UiOptions.Show)
         {
-            bool changed = ImGui.Checkbox("Only hints involving me", ref _hintsOnlyMine);
+            bool changed = ImGui.Checkbox("Mine only", ref _hintsOnlyMine);
             ImGui.SameLine();
             changed |= ImGui.Checkbox("Hide found", ref _hintsHideFound);
             if (changed) Save();
@@ -217,7 +217,7 @@ public sealed class MessagesPanel : IPanel
             .OrderBy(h => h.Found).ThenByDescending(h => h.Status).ToList();
         if (hints.Count == 0)
         {
-            ImGui.TextDisabled(ApClient.HasSeed ? "No hints yet. Type !hint <item> on the Messages tab to ask for one." : "Connect to see hints.");
+            ImGui.TextDisabled(ApClient.HasSeed ? "No hints yet" : "Not connected");
             return;
         }
 
@@ -228,7 +228,7 @@ public sealed class MessagesPanel : IPanel
         ImGui.TableSetupColumn("Item");
         ImGui.TableSetupColumn("For");
         ImGui.TableSetupColumn("Location");
-        ImGui.TableSetupColumn("In the world of");
+        ImGui.TableSetupColumn("World");
         ImGui.TableSetupColumn("Entrance");
         ImGui.TableSetupColumn("Status");
         ImGui.TableHeadersRow();

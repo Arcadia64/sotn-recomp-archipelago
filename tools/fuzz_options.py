@@ -4,7 +4,7 @@ Seed k gives option i its value number (k + i) mod (its number of values), so ev
 option comes up at least once, in varied combinations; more random combinations can be added. Each seed has
 the tested slot and a default second slot (so other players' items are in the mix). For each seed:
   - it must generate (a failed check_drop in Rom.py, or any other error, fails it);
-  - tools/verify_payload.py: the slot_data payload must equal the world's own writes;
+  - tools/verify_payload.py: what the mod builds from the seed must equal the world's own writes;
   - every value written into something the game drops must be something it can drop: enemy drop fields
     (every enemy definition in DRA), the per-stage global drop tables, candles (read as params & 0xFFF), the
     two scripted Bone Scimitar drops (must be items), and starting equipment (in range for its slot).
@@ -166,7 +166,8 @@ def main():
         seed = os.path.join(output, zips[0])
         payload = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "verify_payload.py"), seed],
                                  capture_output=True, text=True)
-        problems = [] if payload.returncode == 0 else ["payload differs from the world's writes"]
+        problems = [] if payload.returncode == 0 else ["the mod's seed build differs from the world's writes: "
+                                                       + " | ".join(payload.stdout.strip().splitlines()[-6:])]
         with zipfile.ZipFile(seed) as z:
             for name in z.namelist():
                 if name.endswith(".sotn_tokens"):

@@ -39,7 +39,8 @@ OPTION_SETS = [
     {"no_logic": 1},
     {"no_logic": 1, "enemysanity": 1, "boss_drops": 1},
 ]
-FLIGHT = [{"Soul of bat"}, {"Form of mist", "Power of mist"}, {"Gravity boots", "Leap stone"}]
+FLIGHT = [{"Soul of bat"}, {"Form of mist", "Power of mist"}]
+MID_AIR_HIGH_JUMPS = {"Gravity boots", "Leap stone"}  # flying too, with tricks_in_logic
 
 
 def main():
@@ -74,8 +75,8 @@ def main():
             problems.append(what)
             print(f"  PROBLEM: {what}")
 
-    for options in OPTION_SETS:
-        print(f"{options or 'defaults'}")
+    for options in [{**base, "tricks_in_logic": tricks} for base in OPTION_SETS for tricks in (0, 1)]:
+        print(f"{options}")
         base = build(options)
         made = build({**options, **RICHTER})
         world = made.worlds[1]
@@ -130,7 +131,8 @@ def main():
             for size in range(len(movement) + 1):
                 for combo in itertools.combinations(movement, size):
                     have = set(combo)
-                    can_fly = any(way <= have for way in FLIGHT)
+                    can_fly = (any(way <= have for way in FLIGHT)
+                               or bool(options["tricks_in_logic"]) and MID_AIR_HIGH_JUMPS <= have)
                     reached = goal.can_reach(state_with(made, world, have))
                     check(reached == can_fly, f"with {sorted(have)}: Richter {'reached' if reached else 'not reached'}")
             # The Stopwatch's rooms can't count on an inverted castle.
@@ -153,7 +155,7 @@ def main():
                 check(False, f"solo key_items, goal {goal}, seed {seed}: {str(error).splitlines()[0]}")
     print("solo key_items: 300 seeds of each goal filled")
 
-    print(f"{len(OPTION_SETS)} option sets, {len(problems)} problems")
+    print(f"{len(OPTION_SETS)} option sets with and without tricks, {len(problems)} problems")
     sys.exit(1 if problems else 0)
 
 

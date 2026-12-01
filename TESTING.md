@@ -36,7 +36,8 @@ Connect before starting a new game so the seed's options (like skipping the prol
 
 Player files are in `ref\archipelago\Players\` (`alucard.yaml` is the one you play, `maria.yaml` is a second slot nobody plays),
 both for `game: Symphony of the Night (Recomp)`, this project's world.
-Build this project's AP world into Archipelago first (from the project folder):
+Build this project's AP world into Archipelago first (from the project folder). The build runs Archipelago's own
+"Build APWorlds" in `ref\archipelago`, which writes the manifest's `version` and `compatible_version`:
 
 ```powershell
 py -3.12 tools\build_apworld.py; Copy-Item dist\sotn_recomp.apworld ref\archipelago\custom_worlds\ -Force
@@ -62,16 +63,30 @@ tools/deploy-mod.sh
 Then in the game: **Mods** -> the **Archipelago** entry's menu -> **Reload**, or restart the game.
 For another copy of the recomp (a release download, say), pass its folder: `tools/deploy-mod.sh <folder>`.
 
+## After changing the world's logic or option tweaks
+
+The mod carries a copy of the world's rules (`Rules.py`, `Regions.py`) and of its option tweaks (`FIXED_PATCHES` in
+`Rom.py`). After changing either, write them into the mod again (with the Archipelago venv, from the project folder):
+
+```powershell
+ref\archipelago\.venv\Scripts\python.exe tools\gen_logic_data.py       # mod\LogicData.g.cs
+ref\archipelago\.venv\Scripts\python.exe tools\gen_option_patches.py   # mod\OptionPatches.g.cs
+```
+
+`verify_logic.py` and `verify_payload.py` below fail if either file is out of date.
+
 ## Checks that don't need the game
 
 From the project folder, with the Archipelago venv (they need the game built for the compile check). `verify_placement`
-and `verify_payload` need a seed generated with the environment variable `SOTN_RECOMP_DEBUG_TOKENS=1`.
+and `verify_payload` need a seed generated with the environment variable `SOTN_RECOMP_DEBUG_TOKENS=1`
+(`tools/make_test_seeds.sh` makes some).
 
 ```powershell
 dotnet build tools\modcheck                                                      # mod compiles against the game
 ref\archipelago\.venv\Scripts\python.exe tools\verify_placement.py <seed zip> 1  # placement vs the AP patch
-ref\archipelago\.venv\Scripts\python.exe tools\verify_payload.py <seed zip>      # slot_data payload vs the world's writes
-ref\archipelago\.venv\Scripts\python.exe tools\verify_logic.py                   # map logic export vs Archipelago's own
+ref\archipelago\.venv\Scripts\python.exe tools\verify_payload.py <seed zip>      # what the mod builds from a seed vs the world's whole patch
+ref\archipelago\.venv\Scripts\python.exe tools\verify_logic.py                   # the mod's map logic vs Archipelago's own
+ref\archipelago\.venv\Scripts\python.exe tools\fuzz_options.py                   # every value of every option generates and passes verify_payload
 ref\archipelago\.venv\Scripts\python.exe tools\verify_balancing.py [seed]        # game data built after progression balancing
 ref\archipelago\.venv\Scripts\python.exe tools\verify_goal.py                    # what each goal puts in the seed, and what it takes
 ref\archipelago\.venv\Scripts\python.exe tools\verify_traps.py                   # traps in the pool, and own traps on every kind of spot

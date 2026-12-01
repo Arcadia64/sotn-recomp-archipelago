@@ -9,6 +9,79 @@ using SotnArchipelago;
 // scouts.json: {"slot": 1, "scouts": [[location, item, player, flags], ...]}
 // out.json: {"writes": [[location, stage, addr, value, size], ...], "unsupported": [[location, reason], ...],
 //            "universe": [[location, stage, addr], ...]}   (every address a location's placement can touch)
+//
+// Usage: placement-check plan <seed.json> <out.json>     (tools/verify_payload.py)
+// seed.json: the same, plus "slot_data": the slot's slot data. Runs the mod's whole seed build (SeedBuild.cs).
+// out.json: {"source": ..., "writes": [[stage, addr, value, size], ...] in the order they're made,
+//            "sel": [[addr, value], ...], "graphics": {file: [[offset, value], ...]}, "richter": [[offset, value], ...],
+//            "unsupported": [[location, reason], ...], "librarian_item": bool, "skipped": bytes not placed}
+//
+// Usage: placement-check logic <cases.json> <out.json>     (tools/verify_logic.py)
+// cases.json: [{"options": {name: value, ...}, "states": [[item name, ...], ...]}, ...]
+// out.json: {"fingerprint": the mod's logic fingerprint, "reachable": [[[location id, ...] per state] per case]}
+if (args.Length == 3 && args[0] == "logic")
+{
+    var all = new JsonArray();
+    foreach (var testCase in JsonNode.Parse(File.ReadAllText(args[1]))!.AsArray())
+    {
+        var options = testCase!["options"]!.AsObject();
+        var rules = LogicData.For(name => options[name] is JsonValue v && v.TryGetValue<int>(out var i) ? i : 0);
+        var perState = new JsonArray();
+        foreach (var state in testCase["states"]!.AsArray())
+        {
+            var items = new HashSet<string>();
+            foreach (var item in state!.AsArray()) items.Add(item!.GetValue<string>());
+            var ids = new JsonArray();
+            foreach (long id in LogicData.Reachable(rules, items)) ids.Add(id);
+            perState.Add(ids);
+        }
+        all.Add(perState);
+    }
+    File.WriteAllText(args[2], new JsonObject { ["fingerprint"] = LogicData.Fingerprint, ["reachable"] = all }.ToJsonString());
+    Console.WriteLine($"{all.Count} case(s)");
+    return;
+}
+
+if (args.Length == 3 && args[0] == "plan")
+{
+    var seed = JsonNode.Parse(File.ReadAllText(args[1]))!;
+    var byLocation = new Dictionary<long, NetworkItem>();
+    foreach (var node in seed["scouts"]!.AsArray())
+    {
+        var s = node!.AsArray();
+        byLocation[s[0]!.GetValue<long>()] = new NetworkItem(s[1]!.GetValue<long>(), s[0]!.GetValue<long>(), s[2]!.GetValue<int>(), s[3]!.GetValue<int>());
+    }
+    var slotData = seed["slot_data"]!.AsObject();
+    int Option(string name) => slotData[name] is JsonValue v && v.TryGetValue<int>(out var i) ? i : 0;
+    // Compared byte for byte with the AP world's patch, so place other players' items the way it does.
+    var plan = SeedBuild.Build(slotData["recomp"] as JsonObject, byLocation.TryGetValue, seed["slot"]!.GetValue<int>(), Option, Look.Bags);
+
+    var planWrites = new JsonArray();
+    foreach (var w in plan.Writes) planWrites.Add(new JsonArray(w.Stage, w.Addr, w.Value, w.Size));
+    var sel = new JsonArray();
+    foreach (var w in plan.Sel) sel.Add(new JsonArray(w.Addr, w.Value));
+    var graphics = new JsonObject();
+    foreach (var (file, chunks) in plan.Graphics)
+    {
+        var list = new JsonArray();
+        foreach (var chunk in chunks.Values)
+            foreach (var (offset, value) in chunk) list.Add(new JsonArray(offset, value));
+        graphics[file] = list;
+    }
+    var richter = new JsonArray();
+    foreach (var (offset, value) in plan.Richter) richter.Add(new JsonArray(offset, value));
+    var notPlaced = new JsonArray();
+    foreach (var (id, why) in plan.Unsupported) notPlaced.Add(new JsonArray(id, why));
+    File.WriteAllText(args[2], new JsonObject
+    {
+        ["source"] = plan.Source.ToString(), ["problem"] = plan.Problem, ["writes"] = planWrites, ["sel"] = sel,
+        ["graphics"] = graphics, ["richter"] = richter, ["unsupported"] = notPlaced,
+        ["librarian_item"] = plan.LibrarianSellsItem, ["skipped"] = plan.SkippedBytes,
+    }.ToJsonString());
+    Console.WriteLine($"{plan.Source}: {plan.Writes.Count} writes, {plan.Unsupported.Count} unsupported");
+    return;
+}
+
 var input = JsonNode.Parse(File.ReadAllText(args[0]))!;
 int slot = input["slot"]!.GetValue<int>();
 

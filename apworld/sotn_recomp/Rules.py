@@ -1,51 +1,272 @@
-from worlds.generic.Rules import forbid_item, set_rule, add_rule, add_item_rule
-from BaseClasses import MultiWorld, CollectionState
+"""The logic: which items it takes to reach each location (here) and to get from region to region (Regions.py).
 
-from .Locations import ABREV_TO_LOCATION, ENEMY_LOCATIONS, INVERTED_LOCATIONS, KILL_DRACULA, locations as LOCATIONS
-from .Options import SOTNOptions, has_inverted_castle
+The rules are written with Archipelago's Rule Builder, so they are data. The world resolves them for a slot's
+options when generating, and tools/gen_logic_data.py writes the same rules into the mod
+(mod/LogicData.g.cs), where the in-game map uses them to show what's in reach.
+
+Only progression items can be in a rule: Archipelago doesn't count anything else as collected.
+"""
+from typing import TYPE_CHECKING, Dict, FrozenSet, Iterable, Tuple
+
+from rule_builder.options import OptionFilter
+from rule_builder.rules import And, False_, Filtered, Has, HasAll, HasAny, Or, Rule, True_
+from worlds.generic.Rules import add_item_rule, forbid_item
+
+from .Locations import (ABREV_TO_LOCATION, ENEMY_LOCATIONS, INVERTED_LOCATIONS, KILL_DRACULA, LOCATION_TO_ABREV,
+                        locations as LOCATIONS)
+from .Options import (CavernsBackDoor, ColosseumBackDoor, EnemysanityNeedsFaerieScroll, NoLogic, SOTNOptions,
+                      TricksInLogic, has_inverted_castle)
 from .data.Constants import EXTENSIONS, RELIC_NAMES
 
+if TYPE_CHECKING:
+    from . import SotnWorld
 
-def sotn_has_transformation(state: CollectionState, player: int) -> bool:
-    return (state.has("Soul of bat", player) or state.has("Soul of wolf", player) or
-            state.has("Form of mist", player))
+# ---- Options the logic depends on ----
+
+CAVERNS_DOOR_OPEN = [OptionFilter(CavernsBackDoor, CavernsBackDoor.option_closed, operator="ne")]
+COLOSSEUM_DOOR_OPEN = [OptionFilter(ColosseumBackDoor, 1)]
+NO_LOGIC = [OptionFilter(NoLogic, 1)]
+TRICKS = [OptionFilter(TricksInLogic, 1)]
+
+# ---- Ways of getting around ----
+
+JEWEL = Has("Jewel of open")
+MIST = Has("Form of mist")
+LEAP_STONE = Has("Leap stone")
+GRAVITY_BOOTS = Has("Gravity boots")
+DEMON = Has("Demon card")            # the Demon familiar presses the switch in the Abandoned Mine
+HOLY_SYMBOL = Has("Holy symbol")     # under water in the Caverns
+MERMAN_STATUE = Has("Merman statue")  # calls the Caverns' ferryman
+WOLF_AND_BAT = HasAll("Soul of wolf", "Soul of bat")  # opens the Castle Entrance's secret wall
+
+TRANSFORMATION = HasAny("Soul of bat", "Soul of wolf", "Form of mist")
+# Up and across anything: as a bat, or as mist that lasts.
+FLIGHT = Has("Soul of bat") | HasAll("Form of mist", "Power of mist")
+# Up a ledge: a second jump or a high jump is enough.
+JUMP = HasAny("Leap stone", "Gravity boots") | FLIGHT
+# Straight up from the floor, higher than a second jump reaches.
+HIGH_JUMP = GRAVITY_BOOTS | FLIGHT
+LEAP_OR_FLYING = LEAP_STONE | FLIGHT
+
+# ---- Tricks (only with tricks_in_logic) ----
+# After the Leap stone's second jump the Gravity boots work in mid-air, again and again, straight up or
+# sideways: with the two, anything a bat reaches can be reached.
+MID_AIR_HIGH_JUMPS = HasAll("Gravity boots", "Leap stone", options=TRICKS)
+# The second jump ends in a dive kick, and a kick that lands on an enemy starts a new jump; or the gap is at
+# the very edge of what a second jump covers.
+LEAP_STONE_TRICK = Has("Leap stone", options=TRICKS)
+# A high jump off each part of the Clock Tower's bridge before it falls; down the Caverns' waterfall and into
+# its alcove with nothing but a high jump to steer.
+GRAVITY_BOOTS_TRICK = Has("Gravity boots", options=TRICKS)
+
+FLYING = FLIGHT | MID_AIR_HIGH_JUMPS
+INVERTED = Has("Holy glasses") & FLYING
+DRACULA = INVERTED & HasAll("Heart of vlad", "Rib of vlad", "Tooth of vlad", "Eye of vlad", "Ring of vlad")
+# The Catacombs' dark spike corridor: as a bat finding the way by echo, or walking through in the Spike breaker.
+SPIKES = HasAll("Soul of bat", "Echo of bat") | (Has("Spike breaker") & JUMP)
+INVERTED_SPIKES = (Has("Soul of bat") | HasAll("Form of mist", "Power of mist")
+                   | (Has("Spike breaker") & HasAny("Gravity boots", "Leap stone")))
 
 
-def sotn_has_jump(state: CollectionState, player: int) -> bool:
-    return state.has("Leap stone", player) or state.has("Gravity boots", player)
+def _each(rule: Rule, *spots: str) -> Dict[str, Rule]:
+    return {spot: rule for spot in spots}
 
 
-def sotn_has_flying(state: CollectionState, player: int) -> bool:
-    return (state.has("Soul of bat", player) or
-            (state.has("Form of mist", player) and state.has("Power of mist", player)) or
-            (state.has("Gravity boots", player) and state.has("Leap stone", player)))
+# Locations by their short name (Locations.py ABREV_TO_LOCATION); the ones not listed need nothing beyond
+# reaching their region.
+LOCATION_RULES: Dict[str, Rule] = {
+    # Bosses
+    "LIB_Life Vessel_boss": JUMP,            # Lesser Demon
+    "NO2_Life Vessel_boss": TRANSFORMATION,  # Olrox
+
+    # Enemies
+    "CHI_Venus weed_enemy": DEMON,
+    "LIB_Flea armor_enemy": JUMP,
+    "LIB_Lesser demon_enemy": JUMP,
+    "NO2_Olrox_enemy": FLYING & TRANSFORMATION,
+    "NO3_Gurkha_enemy": HIGH_JUMP,
+    "NO4_Fishhead_enemy": HOLY_SYMBOL,
+    "NO4_Killer fish_enemy": HOLY_SYMBOL,
+
+    # Relics
+    "Soul of bat": MIST & JUMP,
+    "Fire of bat": FLYING,
+    "Echo of bat": FLYING & TRANSFORMATION,
+    "Power of wolf": FLYING,
+    "Skill of wolf": HIGH_JUMP,
+    "Gravity boots": FLYING,
+    "Holy symbol": MERMAN_STATUE,
+    "Bat card": HIGH_JUMP,
+    # The ledge is too far for a second jump: a high jump from the stairs under it, or a kick off an enemy.
+    "Faerie card": HIGH_JUMP | LEAP_STONE_TRICK,
+
+    # ARE - Colosseum
+    "ARE_Holy sword_7": HIGH_JUMP,
+
+    # CAT - Catacombs
+    **_each(SPIKES, "CAT_Library card_4", "CAT_Cross shuriken_11", "CAT_Cross shuriken_12", "CAT_Karma coin_13",
+            "CAT_Karma coin_14", "CAT_Pork bun_15", "CAT_Spike breaker_16"),
+    **_each(HIGH_JUMP, "CAT_Icebrand_1", "CAT_Heart Vessel_6", "CAT_Ballroom mask_7"),
+
+    # CHI - Abandoned Mine
+    **_each(DEMON, "CHI_Power of sire_0", "CHI_Ring of ares_4", "CHI_Barley tea_8", "CHI_Peanuts_9",
+            "CHI_Peanuts_10", "CHI_Peanuts_11", "CHI_Peanuts_12", "CHI_Turkey_73307650"),
+
+    # DAI - Royal Chapel
+    # The vases on the ledges beside the stairs: a high jump from under each, or a second jump timed just right.
+    **_each(HIGH_JUMP | LEAP_STONE_TRICK, "DAI_Ankh of life_0", "DAI_Morningstar_1", "DAI_Mystic pendant_4",
+            "DAI_Magic missile_5", "DAI_Shuriken_6", "DAI_TNT_7", "DAI_Boomerang_8"),
+    "DAI_Silver ring_2": HasAll("Form of mist", "Jewel of open", "Spike breaker"),
+
+    # LIB - Long Library
+    **_each(JUMP, "LIB_Stone mask_1", "LIB_Holy rod_2", "LIB_Takemitsu_5", "LIB_Onyx_6", "LIB_Frankfurter_7",
+            "LIB_Topaz circlet_10"),
+    **_each(HIGH_JUMP | LEAP_STONE_TRICK, "LIB_Potion_8", "LIB_Antivenom_9"),  # the Faerie card's room
+
+    # NO0 - Marble Gallery
+    **_each(HIGH_JUMP, "NO0_Hammer_12", "NO0_Str. potion_13"),
+    # Upstream asked for the Jewel of open instead of a jump when the Colosseum's back door is open: either does.
+    "NO0_Life Vessel_0": JUMP | Filtered(JEWEL, options=COLOSSEUM_DOOR_OPEN),
+    **_each(FLYING, "NO0_Life apple_3", "NO0_Hammer_4", "NO0_Potion_5"),
+    **_each(JEWEL, "NO0_Library card_10", "NO0_Attack potion_11"),
+    # Under the clock room, whose statue the Stopwatch opens: the Cube of zoe makes candles drop one. (Upstream
+    # also let the way to the inverted castle stand in for the Cube.)
+    **_each(Has("Cube of zoe") & JUMP,
+            "NO0_Alucart shield_1", "NO0_Heart Vessel_2", "NO0_Alucart mail_6", "NO0_Alucart sword_7"),
+    **_each(HasAll("Silver ring", "Gold ring"), "NO0_Life Vessel_8", "NO0_Heart Vessel_9"),
+
+    # NO1 - Outer Wall
+    "NO1_Garnet_3": JUMP,
+
+    # NO3 - Castle Entrance
+    "NO3_Life Vessel_8": FLYING,
+    "NO3_Holy mail_5": HIGH_JUMP,
+    "NO3_Life Vessel_6": JEWEL | True_(options=CAVERNS_DOOR_OPEN),
+    **_each(WOLF_AND_BAT, "NO3_Life apple_2", "NP3_Jewel sword_9"),
+
+    # NO4 - Underground Caverns
+    **_each(HOLY_SYMBOL, "NO4_Antivenom_4", "NO4_Life Vessel_5", "NO4_Knuckle duster_23", "NO4_Life Vessel_24",
+            "NO4_Nunchaku_36"),
+    "NO4_Herald shield_7": LEAP_OR_FLYING,
+    "NO4_Zircon_9": JUMP,
+    "NO4_Onyx_22": MERMAN_STATUE | FLYING,
+    "NO4_Elixir_25": HOLY_SYMBOL & MERMAN_STATUE,
+    **_each(LEAP_OR_FLYING, "NO4_Life Vessel_28", "NO4_Heart Vessel_29"),
+    # The alcove behind the waterfall, far above any floor: flown to, or dropped into from the top of the falls.
+    "NO4_Secret boots_31": LEAP_OR_FLYING | GRAVITY_BOOTS_TRICK,
+    "NO4_Toadstool_33": JUMP,
+
+    # NZ1 - Clock Tower
+    # On top of the columns over the bridge: a high jump, or kicks off the enemies there.
+    **_each(HIGH_JUMP | True_(options=TRICKS), "NZ1_Bekatowa_7", "NZ1_Shaman shield_8", "NZ1_Ice mail_9"),
+
+    # TOP - Castle Keep
+    **_each(JUMP, "TOP_Turquoise_0", "TOP_Turkey_1"),
+
+    # RCAT - Floating Catacombs
+    **_each(INVERTED_SPIKES, "RCAT_Resist thunder_2", "RCAT_Resist fire_3", "RCAT_Karma coin_4", "RCAT_Karma coin_5",
+            "RCAT_Red bean bun_6", "RCAT_Elixir_7", "RCAT_Library card_8"),
+
+    # RCHI - Cave
+    **_each(DEMON, "RCHI_Power of sire_0", "RCHI_Life apple_1"),
+
+    # RDAI - Anti-Chapel
+    "RDAI_Twilight cloak_16": MIST & HasAny("Spike breaker", "Power of mist"),
+
+    # RLIB - Forbidden Library
+    "RLIB_Staurolite_8": MIST,
+
+    # RNO0 - Black Marble Gallery
+    "RNO0_Meal ticket_9": JEWEL,
+    "RNO0_Heart refresh_11": DRACULA,
+    # Under the inverted clock room, as in the castle (upstream had no rule here).
+    **_each(Has("Cube of zoe"), "RNO0_Resist dark_5", "RNO0_Resist holy_6", "RNO0_Resist thunder_7",
+            "RNO0_Resist fire_8"),
+
+    # RNO1 - Reverse Outer Wall
+    **_each(MIST, "RNO1_Shotel_1", "RNO1_Hammer_2"),
+
+    # RNO2 - Death Wing's Lair
+    **_each(TRANSFORMATION, "RNO2_Heart Vessel_11", "Rib of vlad"),
+
+    # RNO3 - Reverse Entrance
+    **_each(WOLF_AND_BAT, "RNO3_Zircon_4", "RNO3_Opal_5", "RNO3_Beryl circlet_6"),
+
+    # RNO4 - Reverse Caverns
+    **_each(GRAVITY_BOOTS, "RNO4_Life Vessel_6", "RNO4_Potion_8"),
+    "RNO4_Bat pentagram_5": HasAny("Leap stone", "Soul of bat"),
+    "RNO4_Heart Vessel_7": HasAll("Gravity boots", "Holy symbol"),
+    # Behind the inverted waterfall: mist doesn't get there (upstream had no rule here).
+    "RNO4_Osafune katana_26": Has("Soul of bat") | MID_AIR_HIGH_JUMPS,
+}
+
+# The goal's event location.
+GOAL_RULES: Dict[str, Rule] = {KILL_DRACULA: DRACULA}
+
+# With enemysanity_needs_faerie_scroll, every enemy location also needs the Faerie scroll.
+ENEMY_SCROLL = Has("Faerie scroll", options=[OptionFilter(EnemysanityNeedsFaerieScroll, 1)], filtered_resolution=True)
+
+_unknown = [spot for spot in LOCATION_RULES if spot not in ABREV_TO_LOCATION]
+assert not _unknown, f"rules for locations that don't exist: {_unknown}"
 
 
-def sotn_has_any(state: CollectionState, player: int) -> bool:
-    return sotn_has_jump(state, player) or sotn_has_flying(state, player)
+def with_options(rule: Rule, when: Iterable[OptionFilter] = ()) -> Rule:
+    """A rule as the seed uses it: nothing is needed with no_logic, and a connection that's only there with
+    some options (`when`) can't be used without them."""
+    rule = rule | NO_LOGIC
+    return Filtered(rule, options=when) if when else rule
 
 
-def sotn_has_bat(state: CollectionState, player: int) -> bool:
-    return state.has("Soul of bat", player) and state.has("Echo of bat", player)
+def location_rule(name: str) -> Rule:
+    """What it takes to reach a location from inside its region."""
+    rule = LOCATION_RULES.get(LOCATION_TO_ABREV.get(name, name), GOAL_RULES.get(name))
+    if rule is None:
+        rule = True_()
+    if name in ENEMY_LOCATIONS:
+        rule = rule & ENEMY_SCROLL
+    return with_options(rule)
 
 
-def sotn_has_wolf(state: CollectionState, player: int) -> bool:
-    return state.has("Soul of wolf", player) and state.has("Power of wolf", player)
+# One way to satisfy a rule: ("item", name) for each item needed, and ("option", option name, operator, value)
+# for each option test the seed has to pass.
+Alternative = FrozenSet[Tuple]
+_OPPOSITE = {"eq": "ne", "ne": "eq", "gt": "le", "le": "gt", "lt": "ge", "ge": "lt"}
+_OPTION_NAMES = {option: name for name, option in SOTNOptions.type_hints.items()}
 
 
-def sotn_has_reverse(state: CollectionState, player: int) -> bool:
-    return state.has("Holy glasses", player) and sotn_has_flying(state, player)
+def alternatives(rule: Rule) -> FrozenSet[Alternative]:
+    """A rule as every way to satisfy it: it holds if the player has all the items of any one alternative, in
+    a seed that passes that alternative's option tests. None = never; an empty one = always. This is the form
+    the mod's map gets the rules in (tools/gen_logic_data.py), and what logic_fingerprint hashes."""
+    if isinstance(rule, True_):
+        ways = frozenset({frozenset()})
+    elif isinstance(rule, False_):
+        ways = frozenset()
+    elif isinstance(rule, Has) and rule.count == 1:
+        ways = frozenset({frozenset({("item", rule.item_name)})})
+    elif isinstance(rule, HasAll):
+        ways = frozenset({frozenset(("item", name) for name in rule.item_names)})
+    elif isinstance(rule, HasAny):
+        ways = frozenset(frozenset({("item", name)}) for name in rule.item_names)
+    elif isinstance(rule, And):
+        ways = frozenset({frozenset()})
+        for child in rule.children:
+            ways = frozenset(a | b for a in ways for b in alternatives(child))
+    elif isinstance(rule, Or):
+        ways = frozenset(way for child in rule.children for way in alternatives(child))
+    elif isinstance(rule, Filtered):
+        ways = alternatives(rule.child)
+    else:
+        raise ValueError(f"rule {rule} can't be written as alternatives")
 
-
-def sotn_has_dracula(state: CollectionState, player: int) -> bool:
-    return (sotn_has_reverse(state, player) and state.has("Heart of vlad", player) and
-            state.has("Rib of vlad", player) and state.has("Tooth of vlad", player) and
-            state.has("Eye of vlad", player) and state.has("Ring of vlad", player))
-
-
-def sotn_has_spike(state: CollectionState, player: int) -> bool:
-    return ((state.has("Soul of bat", player) and state.has("Echo of bat", player)) or
-            (state.has("Spike breaker", player) and sotn_has_any(state, player)))
+    tests = frozenset(("option", _OPTION_NAMES[o.option], o.operator, int(o.value)) for o in rule.options)
+    if tests:
+        ways = frozenset(way | tests for way in ways)
+        if rule.filtered_resolution:  # also holds in a seed that fails any of the tests
+            ways |= frozenset(frozenset({(kind, name, _OPPOSITE[operator], value)})
+                              for kind, name, operator, value in tests)
+    # An alternative that needs everything another does, and more, adds nothing.
+    return frozenset(way for way in ways if not any(other < way for other in ways))
 
 
 def spots_in_seed(options: SOTNOptions) -> set:
@@ -64,11 +285,48 @@ def spots_in_seed(options: SOTNOptions) -> set:
 MISSABLE_LOCATIONS = {name: bool(data.get("boss") or "break_flag" in data)
                       for name, data in LOCATIONS.items() if data.get("boss") or data.get("despawn")}
 
+BOSS_DROPS = ["NZ0_Life Vessel_boss", "NO1_Life Vessel_boss", "LIB_Life Vessel_boss", "NZ1_Life Vessel_boss",
+              "DAI_Life Vessel_boss", "ARE_Life Vessel_boss", "NO2_Life Vessel_boss", "NO4_Life Vessel_boss",
+              "CHI_Life Vessel_boss", "CAT_Life Vessel_boss", "RNO4_Life Vessel_boss", "RCAT_Life Vessel_boss",
+              "RNZ0_Life Vessel_boss"]
 
-def forbid_missable_progression(world: MultiWorld, player: int) -> None:
+# Spots the game can't show a relic at: items placed without an offset, and the Abandoned Mine's turkey.
+NO_RELICS = ["NO1_Pot roast_77699032", "NO3_Pot roast_79337332", "NO3_Turkey_79340208", "NZ1_Bwaka knife_89601956",
+             "NZ1_Pot roast_89601948", "NZ1_Shuriken_89601952", "NZ1_TNT_89601960", "RNO1_Dim sum set_84398220",
+             "RNO3_Pot roast_85880396", "RNZ1_Bwaka knife_94094164", "RNZ1_Pot roast_94094156",
+             "RNZ1_Shuriken_94094160", "RNZ1_TNT_94094168", "CHI_Turkey_73307650"]
+
+# Spots that can't hold a vessel: those, and the relics of Vlad, the Jewel of open, the Trio's drop and the
+# Holy glasses.
+NO_VESSELS = NO_RELICS + ["Heart of vlad", "Tooth of vlad", "Rib of vlad", "Ring of vlad", "Eye of vlad",
+                          "Jewel of open", "RARE_Life Vessel_8", "CEN_Holy glasses_72803176"]
+
+
+def set_rules(world: "SotnWorld") -> None:
+    """Every location's access rule, and which items can't go where."""
+    for location in world.multiworld.get_locations(world.player):
+        world.set_rule(location, location_rule(location.name))
+    set_item_rules(world)
+
+
+def set_item_rules(world: "SotnWorld") -> None:
+    multiworld, player, options = world.multiworld, world.player, world.options
+    spots = spots_in_seed(options)
+    left_out = frozenset() if has_inverted_castle(options) else INVERTED_LOCATIONS
+
+    # No relics on boss drops
+    if options.boss_drops.value:
+        for spot in BOSS_DROPS:
+            if ABREV_TO_LOCATION[spot] in left_out:
+                continue
+            location = multiworld.get_location(ABREV_TO_LOCATION[spot], player)
+            for relic in RELIC_NAMES:
+                forbid_item(location, relic, player)
+
+    # No progression where it can be left behind for good
     for name, checked_before_pickup in MISSABLE_LOCATIONS.items():
         try:
-            location = world.get_location(name, player)
+            location = multiworld.get_location(name, player)
         except KeyError:
             continue  # not in this slot's pool
         if checked_before_pickup:
@@ -76,415 +334,15 @@ def forbid_missable_progression(world: MultiWorld, player: int) -> None:
         else:
             add_item_rule(location, lambda item: not item.advancement)
 
-
-def set_no_logic_rules(world: MultiWorld, player: int, options: SOTNOptions) -> None:
-    boss_locations = options.boss_drops.value
-    spots = spots_in_seed(options)
-    left_out = frozenset() if has_inverted_castle(options) else INVERTED_LOCATIONS
-
-    # Forbid relics on boss drop
-    if boss_locations:
-        for loc in ["NZ0_Life Vessel_boss", "NO1_Life Vessel_boss", "LIB_Life Vessel_boss", "NZ1_Life Vessel_boss",
-                    "DAI_Life Vessel_boss", "ARE_Life Vessel_boss", "NO2_Life Vessel_boss", "NO4_Life Vessel_boss",
-                    "CHI_Life Vessel_boss", "CAT_Life Vessel_boss", "RNO4_Life Vessel_boss", "RCAT_Life Vessel_boss",
-                    "RNZ0_Life Vessel_boss"]:
-            if ABREV_TO_LOCATION[loc] in left_out:
-                continue
-            location = world.get_location(ABREV_TO_LOCATION[loc], player)
-            for r in RELIC_NAMES:
-                forbid_item(location, r, player)
-
-    forbid_missable_progression(world, player)
-
     # Vessels can be on gold ring, but cause some weird visual glitches
-    location = world.get_location(ABREV_TO_LOCATION["NO4_Gold ring_10"], player)
-    forbid_item(location, "Heart Vessel", player)
-    forbid_item(location, "Life Vessel", player)
+    for spot in ["NO4_Gold ring_10"] + [spot for spot in NO_VESSELS if spot in spots]:
+        location = multiworld.get_location(ABREV_TO_LOCATION[spot], player)
+        forbid_item(location, "Heart Vessel", player)
+        forbid_item(location, "Life Vessel", player)
 
-    # Forbid vessels on no_offset locations and chi turkey, Vlad relics, Jewel of open, Trio and holy glasses
-    for loc in ["Heart of vlad", "Tooth of vlad", "Rib of vlad", "Ring of vlad", "Eye of vlad", "Jewel of open",
-                "NO1_Pot roast_77699032", "NO3_Pot roast_79337332", "NO3_Turkey_79340208", "NZ1_Bwaka knife_89601956",
-                "NZ1_Pot roast_89601948", "NZ1_Shuriken_89601952", "NZ1_TNT_89601960", "RNO1_Dim sum set_84398220",
-                "RNO3_Pot roast_85880396", "RNZ1_Bwaka knife_94094164", "RNZ1_Pot roast_94094156", "RARE_Life Vessel_8",
-                "RNZ1_Shuriken_94094160", "RNZ1_TNT_94094168", "CHI_Turkey_73307650", "CEN_Holy glasses_72803176"]:
-        if loc in spots:
-            location = world.get_location(ABREV_TO_LOCATION[loc], player)
-            forbid_item(location, "Heart Vessel", player)
-            forbid_item(location, "Life Vessel", player)
-
-    # Forbid relics on no_offset locations, chi turkey
-    for loc in ["NO1_Pot roast_77699032", "NO3_Pot roast_79337332", "NO3_Turkey_79340208", "NZ1_Bwaka knife_89601956",
-                "NZ1_Pot roast_89601948", "NZ1_Shuriken_89601952", "NZ1_TNT_89601960", "RNO1_Dim sum set_84398220",
-                "RNO3_Pot roast_85880396", "RNZ1_Bwaka knife_94094164", "RNZ1_Pot roast_94094156",
-                "RNZ1_Shuriken_94094160", "RNZ1_TNT_94094168", "CHI_Turkey_73307650"]:
-        if loc in spots:
-            location = world.get_location(ABREV_TO_LOCATION[loc], player)
-            for r in RELIC_NAMES:
-                forbid_item(location, r, player)
-
-
-def set_rules(world: MultiWorld, player: int, options: SOTNOptions) -> None:
-    open_are = options.colosseum_back_door.value
-    open_no4 = options.caverns_back_door.value
-    spots = spots_in_seed(options)
-    left_out = frozenset() if has_inverted_castle(options) else INVERTED_LOCATIONS
-    boss_locations = options.boss_drops.value
-    enemysanity = options.enemysanity.value
-    fs_enemysanity = options.enemysanity_needs_faerie_scroll.value
-
-    if has_inverted_castle(options):
-        location = world.get_location(KILL_DRACULA, player)
-        set_rule(location, lambda state: sotn_has_dracula(state, player))
-
-    # Forbid relics on boss drop
-    if boss_locations:
-        for loc in ["NZ0_Life Vessel_boss", "NO1_Life Vessel_boss", "LIB_Life Vessel_boss", "NZ1_Life Vessel_boss",
-                    "DAI_Life Vessel_boss", "ARE_Life Vessel_boss", "NO2_Life Vessel_boss", "NO4_Life Vessel_boss",
-                    "CHI_Life Vessel_boss", "CAT_Life Vessel_boss", "RNO4_Life Vessel_boss", "RCAT_Life Vessel_boss",
-                    "RNZ0_Life Vessel_boss"]:
-            if ABREV_TO_LOCATION[loc] in left_out:
-                continue
-            location = world.get_location(ABREV_TO_LOCATION[loc], player)
-            for r in RELIC_NAMES:
-                forbid_item(location, r, player)
-
-    # Set rules for bosses not region bound
-    if boss_locations:
-        # Lesser Demon
-        boss = world.get_location(ABREV_TO_LOCATION["LIB_Life Vessel_boss"], player)
-        set_rule(boss, lambda state: sotn_has_any(state, player))
-        # Olrox
-        boss = world.get_location(ABREV_TO_LOCATION["NO2_Life Vessel_boss"], player)
-        add_rule(boss, lambda state: sotn_has_transformation(state, player))
-
-    # Set rules for enemy not region bound
-    if enemysanity:
-        # Venus weed
-        enemy = world.get_location(ABREV_TO_LOCATION["CHI_Venus weed_enemy"], player)
-        add_rule(enemy, lambda state: state.has("Demon card", player))
-        # Flea armor
-        enemy = world.get_location(ABREV_TO_LOCATION["LIB_Flea armor_enemy"], player)
-        add_rule(enemy, lambda state: sotn_has_any(state, player))
-        # Lesser demon
-        enemy = world.get_location(ABREV_TO_LOCATION["LIB_Lesser demon_enemy"], player)
-        add_rule(enemy, lambda state: sotn_has_any(state, player))
-        # Olrox
-        enemy = world.get_location(ABREV_TO_LOCATION["NO2_Olrox_enemy"], player)
-        add_rule(enemy, lambda state: sotn_has_flying(state, player) and sotn_has_transformation(state, player))
-        # Gurkha
-        enemy = world.get_location(ABREV_TO_LOCATION["NO3_Gurkha_enemy"], player)
-        add_rule(enemy, lambda state: state.has("Gravity boots", player) or sotn_has_flying(state, player))
-        # Fishhead
-        enemy = world.get_location(ABREV_TO_LOCATION["NO4_Fishhead_enemy"], player)
-        add_rule(enemy, lambda state: state.has("Holy symbol", player))
-        enemy = world.get_location(ABREV_TO_LOCATION["NO4_Killer fish_enemy"], player)
-        add_rule(enemy, lambda state: state.has("Holy symbol", player))
-        if fs_enemysanity:
-            for loc in ENEMY_LOCATIONS.keys() - left_out:
-                enemy = world.get_location(loc, player)
-                add_rule(enemy, lambda state: state.has("Faerie scroll", player))
-
-    forbid_missable_progression(world, player)
-
-    # Vessels can be on gold ring, but cause some weird visual glitches
-    location = world.get_location(ABREV_TO_LOCATION["NO4_Gold ring_10"], player)
-    forbid_item(location, "Heart Vessel", player)
-    forbid_item(location, "Life Vessel", player)
-
-    # Forbid vessels on no_offset locations and chi turkey, Vlad relics, Jewel of open, Trio and holy glasses
-    for loc in ["Heart of vlad", "Tooth of vlad", "Rib of vlad", "Ring of vlad", "Eye of vlad", "Jewel of open",
-                "NO1_Pot roast_77699032", "NO3_Pot roast_79337332", "NO3_Turkey_79340208", "NZ1_Bwaka knife_89601956",
-                "NZ1_Pot roast_89601948", "NZ1_Shuriken_89601952", "NZ1_TNT_89601960", "RNO1_Dim sum set_84398220",
-                "RNO3_Pot roast_85880396", "RNZ1_Bwaka knife_94094164", "RNZ1_Pot roast_94094156", "RARE_Life Vessel_8",
-                "RNZ1_Shuriken_94094160", "RNZ1_TNT_94094168", "CHI_Turkey_73307650", "CEN_Holy glasses_72803176"]:
-        if loc in spots:
-            location = world.get_location(ABREV_TO_LOCATION[loc], player)
-            forbid_item(location, "Heart Vessel", player)
-            forbid_item(location, "Life Vessel", player)
-
-    # Forbid relics on no_offset locations, chi turkey
-    for loc in ["NO1_Pot roast_77699032", "NO3_Pot roast_79337332", "NO3_Turkey_79340208", "NZ1_Bwaka knife_89601956",
-                "NZ1_Pot roast_89601948", "NZ1_Shuriken_89601952", "NZ1_TNT_89601960", "RNO1_Dim sum set_84398220",
-                "RNO3_Pot roast_85880396", "RNZ1_Bwaka knife_94094164", "RNZ1_Pot roast_94094156",
-                "RNZ1_Shuriken_94094160", "RNZ1_TNT_94094168", "CHI_Turkey_73307650"]:
-        if loc in spots:
-            location = world.get_location(ABREV_TO_LOCATION[loc], player)
-            for r in RELIC_NAMES:
-                forbid_item(location, r, player)
+    for spot in NO_RELICS:
+        if spot in spots:
+            location = multiworld.get_location(ABREV_TO_LOCATION[spot], player)
+            for relic in RELIC_NAMES:
+                forbid_item(location, relic, player)
     # TODO Jewel might need some restrictions Green tea RCHI too
-
-    # Relic rules not bound by region
-    location = world.get_location(ABREV_TO_LOCATION["Soul of bat"], player)
-    set_rule(location, lambda state: state.has("Form of mist", player) and sotn_has_any(state, player))
-    location = world.get_location(ABREV_TO_LOCATION["Fire of bat"], player)
-    set_rule(location, lambda state: sotn_has_flying(state, player))
-    location = world.get_location(ABREV_TO_LOCATION["Echo of bat"], player)
-    add_rule(location, lambda state: sotn_has_flying(state, player) and sotn_has_transformation(state, player))
-    location = world.get_location(ABREV_TO_LOCATION["Power of wolf"], player)
-    set_rule(location, lambda state: sotn_has_flying(state, player))
-    location = world.get_location(ABREV_TO_LOCATION["Skill of wolf"], player)
-    set_rule(location, lambda state: state.has("Gravity boots", player) or sotn_has_flying(state, player))
-    location = world.get_location(ABREV_TO_LOCATION["Gravity boots"], player)
-    set_rule(location, lambda state: sotn_has_flying(state, player))
-    location = world.get_location(ABREV_TO_LOCATION["Holy symbol"], player)
-    add_rule(location, lambda state: state.has("Merman statue", player))
-    location = world.get_location(ABREV_TO_LOCATION["Bat card"], player)
-    set_rule(location, lambda state: sotn_has_flying(state, player) or state.has("Gravity boots", player))
-    location = world.get_location(ABREV_TO_LOCATION["Faerie card"], player)
-    set_rule(location, lambda state: sotn_has_any(state, player))
-
-    # Item rules not bound by region
-    # ARE - Colosseum
-    if "ARE_Holy sword_7" in spots:
-        location = world.get_location(ABREV_TO_LOCATION["ARE_Holy sword_7"], player)
-        add_rule(location, lambda state: state.has("Gravity boots", player) or sotn_has_flying(state, player))
-
-    # CAT - Catacombs
-    # Spike Breaker area
-    loc_pool = []
-    for loc in ["CAT_Library card_4", "CAT_Cross shuriken_11", "CAT_Cross shuriken_12", "CAT_Karma coin_13",
-                "CAT_Karma coin_14", "CAT_Pork bun_15", "CAT_Spike breaker_16"]:
-        if loc in spots:
-            loc_pool.append(world.get_location(ABREV_TO_LOCATION[loc], player))
-    for loc in loc_pool:
-        add_rule(loc, lambda state: sotn_has_spike(state, player))
-    # Ballroom mask area
-    loc_pool = []
-    for loc in ["CAT_Icebrand_1", "CAT_Heart Vessel_6", "CAT_Ballroom mask_7"]:
-        if loc in spots:
-            loc_pool.append(world.get_location(ABREV_TO_LOCATION[loc], player))
-    for loc in loc_pool:
-        add_rule(loc, lambda state: state.has("Gravity boots", player) or sotn_has_flying(state, player))
-
-    # CHI - Abandoned Mine
-    loc_pool = []
-    for loc in ["CHI_Power of sire_0", "CHI_Ring of ares_4", "CHI_Barley tea_8", "CHI_Peanuts_9",
-                "CHI_Peanuts_10", "CHI_Peanuts_11", "CHI_Peanuts_12", "CHI_Turkey_73307650"]:
-        if loc in spots:
-            loc_pool.append(world.get_location(ABREV_TO_LOCATION[loc], player))
-    for loc in loc_pool:
-        add_rule(loc, lambda state: state.has("Demon card", player))
-
-    # DAI - Royal Chapel
-    loc_pool = []
-    for loc in ["DAI_Ankh of life_0", "DAI_Morningstar_1", "DAI_Mystic pendant_4", "DAI_Magic missile_5",
-                "DAI_Shuriken_6", "DAI_TNT_7", "DAI_Boomerang_8"]:
-        if loc in spots:
-            loc_pool.append(world.get_location(ABREV_TO_LOCATION[loc], player))
-    for loc in loc_pool:
-        add_rule(loc, lambda state: sotn_has_any(state, player))
-    location = world.get_location(ABREV_TO_LOCATION["DAI_Silver ring_2"], player)
-    add_rule(location, lambda state: (state.has("Form of mist", player) and
-                                      state.has("Jewel of open", player) and
-                                      state.has("Spike breaker", player)))
-
-    # LIB - Long Library
-    loc_pool = []
-    for loc in ["LIB_Stone mask_1", "LIB_Holy rod_2", "LIB_Takemitsu_5", "LIB_Onyx_6",
-                "LIB_Frankfurter_7", "LIB_Potion_8", "LIB_Antivenom_9", "LIB_Topaz circlet_10"]:
-        if loc in spots:
-            loc_pool.append(world.get_location(ABREV_TO_LOCATION[loc], player))
-    for loc in loc_pool:
-        add_rule(loc, lambda state: sotn_has_any(state, player))
-
-    # NO0 - Marble Gallery
-    loc_pool = []
-    for loc in ["NO0_Hammer_12", "NO0_Str. potion_13"]:
-        if loc in spots:
-            loc_pool.append(world.get_location(ABREV_TO_LOCATION[loc], player))
-    for loc in loc_pool:
-        add_rule(loc, lambda state: state.has("Gravity boots", player) or sotn_has_flying(state, player))
-    if "NO0_Life Vessel_0" in spots:
-        location = world.get_location(ABREV_TO_LOCATION["NO0_Life Vessel_0"], player)
-        if open_are:
-            set_rule(location, lambda state: state.has("Jewel of open", player))
-        else:
-            set_rule(location, lambda state: sotn_has_any(state, player))
-    loc_pool = []
-    for loc in ["NO0_Life apple_3", "NO0_Hammer_4", "NO0_Potion_5"]:
-        if loc in spots:
-            loc_pool.append(world.get_location(ABREV_TO_LOCATION[loc], player))
-    for loc in loc_pool:
-        add_rule(loc, lambda state: sotn_has_flying(state, player))
-    loc_pool = []
-    for loc in ["NO0_Library card_10", "NO0_Attack potion_11"]:
-        if loc in spots:
-            loc_pool.append(world.get_location(ABREV_TO_LOCATION[loc], player))
-    for loc in loc_pool:
-        add_rule(loc, lambda state: state.has("Jewel of open", player))
-    loc_pool = []
-    for loc in ["NO0_Alucart shield_1", "NO0_Heart Vessel_2", "NO0_Alucart mail_6", "NO0_Alucart sword_7"]:
-        if loc in spots:
-            loc_pool.append(world.get_location(ABREV_TO_LOCATION[loc], player))
-    for loc in loc_pool:
-        # Without an inverted castle, only the Cube of zoe's way.
-        if has_inverted_castle(options):
-            add_rule(loc, lambda state: (sotn_has_reverse(state, player) or
-                                         (state.has("Cube of zoe", player) and sotn_has_any(state, player))))
-        else:
-            add_rule(loc, lambda state: state.has("Cube of zoe", player) and sotn_has_any(state, player))
-    loc_pool = []
-    for loc in ["NO0_Life Vessel_8", "NO0_Heart Vessel_9"]:
-        if loc in spots:
-            loc_pool.append(world.get_location(ABREV_TO_LOCATION[loc], player))
-    for loc in loc_pool:
-        add_rule(loc, lambda state: state.has("Silver ring", player) and state.has("Gold ring", player))
-
-    # NO1 - Outer Wall
-    if "NO1_Garnet_3" in spots:
-        location = world.get_location(ABREV_TO_LOCATION["NO1_Garnet_3"], player)
-        add_rule(location, lambda state: sotn_has_any(state, player))
-
-    # NO3 - Castle Entrance
-    if "NO3_Life Vessel_8" in spots:
-        location = world.get_location(ABREV_TO_LOCATION["NO3_Life Vessel_8"], player)
-        add_rule(location, lambda state: sotn_has_flying(state, player))
-    if "NO3_Holy mail_5" in spots:
-        location = world.get_location(ABREV_TO_LOCATION["NO3_Holy mail_5"], player)
-        add_rule(location, lambda state: state.has("Gravity boots", player) or sotn_has_flying(state, player))
-    if "NO3_Life Vessel_6" in spots:
-        location = world.get_location(ABREV_TO_LOCATION["NO3_Life Vessel_6"], player)
-        if not open_no4:
-            add_rule(location, lambda state: state.has("Jewel of open", player))
-    loc_pool = []
-    for loc in ["NO3_Life apple_2", "NP3_Jewel sword_9"]:
-        if loc in spots:
-            loc_pool.append(world.get_location(ABREV_TO_LOCATION[loc], player))
-    for loc in loc_pool:
-        add_rule(loc, lambda state: state.has("Soul of wolf", player) and state.has("Soul of bat", player))
-
-    # NO4 - Underground Caverns
-    loc_pool = []
-    for loc in ["NO4_Antivenom_4", "NO4_Life Vessel_5"]:
-        if loc in spots:
-            loc_pool.append(world.get_location(ABREV_TO_LOCATION[loc], player))
-    for loc in loc_pool:
-        add_rule(loc, lambda state: state.has("Holy symbol", player))
-    if "NO4_Herald shield_7" in spots:
-        location = world.get_location(ABREV_TO_LOCATION["NO4_Herald shield_7"], player)
-        add_rule(location, lambda state: (sotn_has_flying(state, player) or
-                                          sotn_has_wolf(state, player) or
-                                          state.has("Leap stone", player)))
-    if "NO4_Zircon_9" in spots:
-        location = world.get_location(ABREV_TO_LOCATION["NO4_Zircon_9"], player)
-        add_rule(location, lambda state: sotn_has_any(state, player) or sotn_has_flying(state, player))
-    if "NO4_Onyx_22" in spots:
-        location = world.get_location(ABREV_TO_LOCATION["NO4_Onyx_22"], player)
-        add_rule(location, lambda state: state.has("Merman statue", player) or sotn_has_flying(state, player))
-    loc_pool = []
-    for loc in ["NO4_Knuckle duster_23", "NO4_Life Vessel_24"]:
-        if loc in spots:
-            loc_pool.append(world.get_location(ABREV_TO_LOCATION[loc], player))
-    for loc in loc_pool:
-        add_rule(loc, lambda state: state.has("Holy symbol", player))
-    if "NO4_Elixir_25" in spots:
-        location = world.get_location(ABREV_TO_LOCATION["NO4_Elixir_25"], player)
-        add_rule(location, lambda state: state.has("Holy symbol", player) and state.has("Merman statue", player))
-    loc_pool = []
-    for loc in ["NO4_Life Vessel_28", "NO4_Heart Vessel_29"]:
-        if loc in spots:
-            loc_pool.append(world.get_location(ABREV_TO_LOCATION[loc], player))
-    for loc in loc_pool:
-        add_rule(loc, lambda state: (state.has("Leap stone", player) or sotn_has_flying(state, player) or
-                                     sotn_has_wolf(state, player)))
-    loc_pool = []
-    for loc in ["NO4_Secret boots_31", "NO4_Toadstool_33"]:
-        if loc in spots:
-            loc_pool.append(world.get_location(ABREV_TO_LOCATION[loc], player))
-    for loc in loc_pool:
-        add_rule(loc, lambda state: sotn_has_any(state, player))
-    if "NO4_Nunchaku_36" in spots:
-        location = world.get_location(ABREV_TO_LOCATION["NO4_Nunchaku_36"], player)
-        add_rule(location, lambda state: state.has("Holy symbol", player))
-
-    # TOP - Castle Keep
-    loc_pool = []
-    for loc in ["TOP_Turquoise_0", "TOP_Turkey_1"]:
-        if loc in spots:
-            loc_pool.append(world.get_location(ABREV_TO_LOCATION[loc], player))
-    for loc in loc_pool:
-        add_rule(loc, lambda state: sotn_has_any(state, player))
-
-    # RCAT - Floating Catacombs
-    # Spike breaker area
-    loc_pool = []
-    for loc in ["RCAT_Resist thunder_2", "RCAT_Resist fire_3", "RCAT_Karma coin_4", "RCAT_Karma coin_5",
-                "RCAT_Red bean bun_6", "RCAT_Elixir_7", "RCAT_Library card_8"]:
-        if loc in spots:
-            loc_pool.append(world.get_location(ABREV_TO_LOCATION[loc], player))
-    for loc in loc_pool:
-        add_rule(loc, lambda state: (state.has("Soul of bat", player) or
-                                     (state.has("Form of mist", player) and state.has("Power of mist", player)) or
-                                     (state.has("Spike breaker", player) and
-                                      (state.has("Gravity boots", player) or state.has("Leap stone", player)))))
-
-    # RCHI - Cave
-    loc_pool = []
-    for loc in ["RCHI_Power of sire_0", "RCHI_Life apple_1"]:
-        if loc in spots:
-            loc_pool.append(world.get_location(ABREV_TO_LOCATION[loc], player))
-    for loc in loc_pool:
-        add_rule(loc, lambda state: state.has("Demon card", player))
-
-    # RDAI - Anti-Chapel
-    if "RDAI_Twilight cloak_16" in spots:
-        location = world.get_location(ABREV_TO_LOCATION["RDAI_Twilight cloak_16"], player)
-        add_rule(location, lambda state: (state.has("Spike breaker", player) and state.has("Form of mist", player)) or
-                 state.has("Power of mist", player) and state.has("Form of mist", player))
-
-    # RLIB - Forbidden Library
-    if "RLIB_Staurolite_8" in spots:
-        location = world.get_location(ABREV_TO_LOCATION["RLIB_Staurolite_8"], player)
-        add_rule(location, lambda state: state.has("Form of mist", player))
-
-    # RNO0 - Black Marble Gallery
-    if "RNO0_Meal ticket_9" in spots:
-        location = world.get_location(ABREV_TO_LOCATION["RNO0_Meal ticket_9"], player)
-        add_rule(location, lambda state: state.has("Jewel of open", player))
-    if "RNO0_Heart refresh_11" in spots:
-        location = world.get_location(ABREV_TO_LOCATION["RNO0_Heart refresh_11"], player)
-        for relic in ["Heart of vlad", "Tooth of vlad", "Rib of vlad", "Ring of vlad", "Eye of vlad"]:
-            # Bind relic now: upstream's lambda read it late, so all five rules tested "Eye of vlad".
-            add_rule(location, lambda state, relic=relic: state.has(relic, player))
-
-    if "RNO0_Heart refresh_11" in spots:
-        location = world.get_location(ABREV_TO_LOCATION["RNO0_Heart refresh_11"], player)
-        add_rule(location, lambda state: sotn_has_dracula(state, player))
-
-    # RNO1 - Reverse Outer Wall
-    loc_pool = []
-    for loc in ["RNO1_Shotel_1", "RNO1_Hammer_2"]:
-        if loc in spots:
-            loc_pool.append(world.get_location(ABREV_TO_LOCATION[loc], player))
-    for loc in loc_pool:
-        add_rule(loc, lambda state: state.has("Form of mist", player))
-
-    # RNO2 - Death Wing's Lair
-    loc_pool = []
-    for loc in ["RNO2_Heart Vessel_11", "Rib of vlad"]:
-        if loc in spots:
-            loc_pool.append(world.get_location(ABREV_TO_LOCATION[loc], player))
-    for loc in loc_pool:
-        add_rule(loc, lambda state: sotn_has_transformation(state, player))
-
-    # RNO3 - Reverse Entrance
-    loc_pool = []
-    for loc in ["RNO3_Zircon_4", "RNO3_Opal_5", "RNO3_Beryl circlet_6"]:
-        if loc in spots:
-            loc_pool.append(world.get_location(ABREV_TO_LOCATION[loc], player))
-    for loc in loc_pool:
-        add_rule(loc, lambda state: state.has("Soul of wolf", player) and state.has("Soul of bat", player))
-
-    # RNO4 - Reverse Caverns
-    loc_pool = []
-    for loc in ["RNO4_Life Vessel_6", "RNO4_Potion_8"]:
-        if loc in spots:
-            loc_pool.append(world.get_location(ABREV_TO_LOCATION[loc], player))
-    for loc in loc_pool:
-        add_rule(loc, lambda state: state.has("Gravity boots", player))
-    if "RNO4_Bat pentagram_5" in spots:
-        location = world.get_location(ABREV_TO_LOCATION["RNO4_Bat pentagram_5"], player)
-        add_rule(location, lambda state: state.has("Leap stone", player) or state.has("Soul of bat", player))
-    if "RNO4_Heart Vessel_7" in spots:
-        location = world.get_location(ABREV_TO_LOCATION["RNO4_Heart Vessel_7"], player)
-        add_rule(location, lambda state: state.has("Gravity boots", player) and state.has("Holy symbol", player))

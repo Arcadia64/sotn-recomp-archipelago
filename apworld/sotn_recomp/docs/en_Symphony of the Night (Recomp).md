@@ -45,6 +45,12 @@ for filler. Traps look like progression, unless `disguise_traps` is off: then th
 
 It goes straight into your inventory (or relics), with a notification, as soon as you're in normal play.
 
+## What happens when I die?
+
+The same as in the vanilla game, with one exception: a DeathLink death reloads your last save right after the death
+animation, without the Game Over screen. "On death" in the mod's Connection window sets this for every death, or
+turns it off.
+
 ## Items falling out of walls vanish in the vanilla game. Do I lose them?
 
 No. Items that fall out of a wall or vase stay on the ground until you pick them up. Another player's item there is
@@ -57,7 +63,7 @@ is sent when the boss dies or the wall breaks).
 ## I'm stuck
 
 If you walk into the Abandoned Mine or the Center Cube without a way back out, you get a Library card. Otherwise
-you probably need an item from another world, or a trick the logic expects.
+you probably need an item from another world.
 
 ## How do I get into the hidden area at Castle Entrance?
 
@@ -70,6 +76,12 @@ opens on the lower left.
 Yes. In the upper room, break the wall on the left and stand still inside for about 20 seconds; an elevator takes you
 down. This doesn't apply to the Reverse Outer Wall.
 
-## A location is too high
+## Does the logic expect tricks?
 
-Remember you can chain high jumps with Leap stone, Soul of wolf or Form of mist.
+Not by default: flying means Soul of bat, or Form of mist with Power of mist. With `tricks_in_logic` on, the logic
+is fdelduque's, which can expect:
+
+- Gravity boots jumps in mid-air. After the Leap stone's second jump, Down, Up, Jump works again in the air, as
+  often as you like, and sideways if you hold a direction. With both relics you count as able to fly.
+- Dive kicks off enemies to gain height (Down + Jump after the second jump).
+- Getting over the Clock Tower's collapsing bridge with only the Gravity boots.

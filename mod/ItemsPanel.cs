@@ -68,7 +68,7 @@ public sealed class ItemsPanel : IPanel
         }
         LayoutKeeper.Report(Name);
 
-        if (!ApClient.HasSeed) ImGui.TextDisabled("Connect to track your seed's items.");
+        if (!ApClient.HasSeed) ImGui.TextDisabled("Not connected");
         else
         {
             var have = Owned.Get();
@@ -97,7 +97,7 @@ public sealed class ItemsPanel : IPanel
     void DrawControls(bool fromSave)
     {
         bool changed = ImGui.Checkbox("All items", ref _all);
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Also show every weapon, shield, armor, accessory and usable item, by kind.");
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Equipment and consumables too");
         ImGui.SameLine();
         ImGui.SetNextItemWidth(120);
         changed |= ImGui.SliderInt("Icon size", ref _iconSize, 24, 72);
@@ -108,7 +108,7 @@ public sealed class ItemsPanel : IPanel
             view.SetInt(SizeKey, _iconSize);
             ModSettings.Save();
         }
-        ImGui.TextDisabled(fromSave ? "What your save has." : "What you've collected in Archipelago (load your save to see what it has).");
+        ImGui.TextDisabled(fromSave ? "From your save" : "From the server (no save loaded)");
     }
 
     void Group(string title, string id, long[] items, Owned have, bool defaultOpen)
@@ -163,7 +163,7 @@ public sealed class ItemsPanel : IPanel
         // Right-click an item you don't have: ask the server where it is (!hint, costs hint points).
         if (!owned && ImGui.BeginPopupContextItem($"##hint{id}"))
         {
-            if (ImGui.MenuItem($"Ask for a hint: {name}", "", false, ApClient.State == ConnectionState.Connected))
+            if (ImGui.MenuItem($"Hint: {name}", "", false, ApClient.State == ConnectionState.Connected))
                 ApClient.Say($"!hint {name}");
             ImGui.EndPopup();
         }
@@ -174,7 +174,7 @@ public sealed class ItemsPanel : IPanel
         ImGui.BeginTooltip();
         ImGui.TextUnformatted(name);
         var sources = have.Sources(id);
-        if (owned && have.FromSave && sources.Count == 0) ImGui.TextDisabled("In your save.");
+        if (owned && have.FromSave && sources.Count == 0) ImGui.TextDisabled("In your save");
         foreach (var source in sources) ImGui.TextDisabled(source);
         if (!owned || sources.Count == 0)
         {
@@ -187,7 +187,7 @@ public sealed class ItemsPanel : IPanel
                 ImGui.TextColored(ImGui.ColorConvertU32ToFloat4(h.Found ? Messages.Green : Messages.LocationColour),
                     (h.Found ? "Hint (found): " : "Hint: ") + where);
             }
-            if (!owned && hints.Count == 0) ImGui.TextDisabled("Not found yet. Right-click to ask for a hint.");
+            if (!owned && hints.Count == 0) ImGui.TextDisabled("Right-click for a hint");
         }
         ImGui.EndTooltip();
     }
@@ -201,11 +201,14 @@ public sealed class ItemsPanel : IPanel
         if (!richter)
         {
             int vlad = VladRelics.Count(have.Has);
-            Check(vlad == 5, $"The five relics of Vlad ({vlad} of 5)");
-            Check(have.Has(HolyGlasses), "Holy glasses (to reach the inverted castle)");
+            Check(vlad == 5, $"Relics of Vlad: {vlad} / 5");
+            Check(have.Has(HolyGlasses), "Holy glasses");
         }
-        bool fly = have.Has(SoulOfBat) || have.Has(FormOfMist) && have.Has(PowerOfMist) || have.Has(GravityBoots) && have.Has(LeapStone);
-        Check(fly, "A way to fly: Soul of bat, Form + Power of mist, or Gravity boots + Leap stone");
+        // Gravity boots + Leap stone only fly with tricks_in_logic (seeds from before that option used tricks).
+        bool tricks = ApClient.OptionInt("tricks_in_logic", 1) != 0;
+        bool fly = have.Has(SoulOfBat) || have.Has(FormOfMist) && have.Has(PowerOfMist)
+                   || tricks && have.Has(GravityBoots) && have.Has(LeapStone);
+        Check(fly, tricks ? "Flight: bat, mist + power, or boots + leap stone" : "Flight: bat, or mist + power");
     }
 
     static void Check(bool done, string text)
@@ -289,13 +292,13 @@ public sealed class ItemsPanel : IPanel
             }
             foreach (var item in received)
             {
-                if (item.Location == -2) Add(item.Item, "Starting item.");
-                else if (item.Location < 0) Add(item.Item, "Given by the server.");
-                else Add(item.Item, $"From {ApClient.PlayerName(item.Player)}: {ApClient.LocationName(item.Location, item.Player)}.");
+                if (item.Location == -2) Add(item.Item, "Starting item");
+                else if (item.Location < 0) Add(item.Item, "From the server");
+                else Add(item.Item, $"{ApClient.PlayerName(item.Player)}: {ApClient.LocationName(item.Location, item.Player)}");
             }
             foreach (var loc in LocationData.All)
                 if (ApClient.IsChecked(loc.Id) && ApClient.TryGetScout(loc.Id, out var scout) && scout.Player == slot)
-                    Add(scout.Item, $"Found at {loc.Name}.");
+                    Add(scout.Item, loc.Name);
             _sources = sources;
         }
 

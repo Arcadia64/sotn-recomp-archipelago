@@ -160,6 +160,14 @@ class SkipClockTowerPuzzle(Toggle):
     display_name = "Skip the Clock Tower puzzle"
 
 
+class TricksInLogic(Toggle):
+    """The logic can expect movement tricks, as in fdelduque's world: Gravity boots jumps in mid-air (after the Leap
+    stone's second jump, straight up or sideways), which then count as flying, dive kicks off enemies to gain
+    height, and timed jumps over the Clock Tower's collapsing bridge.
+    Off: none of those are ever needed. Flying means Soul of bat, or Form of mist with Power of mist."""
+    display_name = "Tricks in logic"
+
+
 class NoLogic(Toggle):
     """Items go anywhere, without logic: the seed can need glitches, or be unbeatable."""
     display_name = "No logic"
@@ -413,6 +421,7 @@ class SOTNOptions(PerGameCommonOptions):
     starting_area: StartingArea
     inverted_library_card: InvertedLibraryCard
     skip_clock_tower_puzzle: SkipClockTowerPuzzle
+    tricks_in_logic: TricksInLogic
     no_logic: NoLogic
     difficulty: Difficulty
     enemy_strength: EnemyStrength
@@ -452,7 +461,7 @@ sotn_option_groups = [
     ]),
     OptionGroup("Castle", [
         CavernsBackDoor, ColosseumBackDoor, OpenShortcuts, StartingArea, InvertedLibraryCard, SkipClockTowerPuzzle,
-        NoLogic,
+        TricksInLogic, NoLogic,
     ]),
     OptionGroup("Enemies and drops", [
         Difficulty, EnemyStrength, RandomEnemyStats, DropRate, EnemyDrops, EnemyDropsIncludeHeartsAndGold,

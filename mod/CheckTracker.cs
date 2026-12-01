@@ -68,8 +68,8 @@ static class CheckTracker
                     Log.Error("this save belongs to a different seed or slot than the one connected: nothing is placed, sent or received.");
                 _warnedOtherSeed = true;
                 _otherSeedWarnedAt = frame;
-                ApClient.ShowToast("Archipelago: different seed",
-                    "This save is from a different seed than the server's, and its seed isn't on this PC: nothing is placed, sent or received until you connect to this save's server.",
+                ApClient.ShowToast("Wrong seed",
+                    "This save is from another seed. Connect to its server.",
                     OtherSeedWarningSeconds);
             }
             return;

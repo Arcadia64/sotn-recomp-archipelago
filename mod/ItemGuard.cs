@@ -29,7 +29,7 @@ static class ItemGuard
             : "no current entity";
         Log.Error($"blocked an item the game doesn't have: AddToInventory({c.A0}, kind {c.A1}) from 0x{c.RA:X8} "
                   + $"in stage 0x{m.ReadU8(Game.StageIdAddr):X2}; {source}. Please report this with the log.");
-        ApClient.ShowToast("Archipelago", $"Blocked a broken item (number {c.A0}) that would have crashed the game. The log has details.");
+        ApClient.ShowToast("Archipelago", $"Blocked a broken item ({c.A0}). See the log.");
 
         // A drop being picked up (EquipItemDrop) shows the item's name next, from the name pointer it read
         // out of the same item table slot, now garbage: give it a real one.

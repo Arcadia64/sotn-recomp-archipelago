@@ -69,6 +69,7 @@ public sealed class ArchipelagoPanel : IPanel
         DrawConnection();
         ImGui.Spacing();
         DrawWindowButtons();
+        DrawAfterDeath();
         if (ApClient.HasSeed)
         {
             ImGui.Spacing();
@@ -129,7 +130,7 @@ public sealed class ArchipelagoPanel : IPanel
             ApClient.Disconnect();
         }
         ImGui.SameLine();
-        if (ImGui.Checkbox("Connect when the game starts", ref _autoConnect))
+        if (ImGui.Checkbox("Auto-connect", ref _autoConnect))
         {
             ModSettings.View.SetBool(AutoConnectKey, _autoConnect);
             ModSettings.Save();
@@ -157,14 +158,28 @@ public sealed class ArchipelagoPanel : IPanel
             if (open) ImGui.PushStyleColor(ImGuiCol.Button, ImGui.GetColorU32(ImGuiCol.ButtonActive));
             if (ImGui.Button(label)) panel.IsOpen = !open;
             if (open) ImGui.PopStyleColor();
-            if (ImGui.IsItemHovered()) ImGui.SetTooltip(open ? $"Close the {label.ToLowerInvariant()} window." : $"Open the {label.ToLowerInvariant()} window.");
         }
 
-        // The same switch as in the Archipelago menu.
+        // The same switch as in the Archipelago menu. On the next line if the window is too narrow for it.
+        const string options = "Window options";
         ImGui.SameLine();
+        if (ImGui.GetContentRegionAvail().X < ImGui.GetFrameHeight() + ImGui.GetStyle().ItemInnerSpacing.X + ImGui.CalcTextSize(options).X)
+            ImGui.NewLine();
         bool show = UiOptions.Show;
-        if (ImGui.Checkbox("Show window options", ref show)) UiOptions.Show = show;
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Off: the map, items and text client windows show only their content, without their checkboxes, filters and sliders (cleaner on stream).");
+        if (ImGui.Checkbox(options, ref show)) UiOptions.Show = show;
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Filters and sliders in the other windows");
+    }
+
+    // What happens after the death animation (Respawn).
+    static void DrawAfterDeath()
+    {
+        int choice = (int)Respawn.Mode;
+        ImGui.AlignTextToFramePadding();
+        ImGui.Text("On death");
+        ImGui.SameLine();
+        ImGui.SetNextItemWidth(-1);   // the rest of the line, so the label is never cut off in a narrow window
+        if (ImGui.Combo("##ondeath", ref choice, Respawn.Choices, Respawn.Choices.Length)) Respawn.Mode = (Respawn.After)choice;
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Reload save: skips Game Over");
     }
 
     // ---- the seed ----
@@ -172,8 +187,8 @@ public sealed class ArchipelagoPanel : IPanel
     void DrawSeed()
     {
         ImGui.Text($"{ApClient.SlotName}, seed {ApClient.SeedName}");
-        ImGui.Text($"{ApClient.CheckedCount} of {ApClient.LocationCount} locations checked");
-        if (!SeedPlan.Ready) ImGui.TextDisabled("Getting the seed ready...");
+        ImGui.Text($"Checks: {ApClient.CheckedCount} / {ApClient.LocationCount}");
+        if (!SeedPlan.Ready) ImGui.TextDisabled("Loading seed...");
 
         var m = RecompOne.Runtime.Runtime.Mem;
         if (m == null || !Game.Available) return;
@@ -181,13 +196,13 @@ public sealed class ArchipelagoPanel : IPanel
         {
             case SaveLink.Status.ThisSeed:
                 int received = ApClient.Received.Length, given = SaveLink.ReceivedCount(m), waiting = System.Math.Max(0, received - given) + ItemGiver.PendingDirect;
-                ImGui.Text(waiting > 0 ? $"Items received: {received} ({waiting} waiting to be given)" : $"Items received: {received}, all given");
+                ImGui.Text(waiting > 0 ? $"Items: {received} ({waiting} pending)" : $"Items: {received}");
                 break;
             case SaveLink.Status.OtherSeed:
-                ImGui.TextColored(ImGui.ColorConvertU32ToFloat4(Red), "This save is from a different seed: nothing is placed, sent or received.");
+                ImGui.TextColored(ImGui.ColorConvertU32ToFloat4(Red), "Save is from another seed");
                 break;
             default:
-                ImGui.TextDisabled("The save links to this seed once Alucard's game starts.");
+                ImGui.TextDisabled("Save not linked yet");
                 break;
         }
     }
@@ -198,19 +213,29 @@ public sealed class ArchipelagoPanel : IPanel
     {
         if (ApClient.HasSeed)
         {
-            ImGui.Text($"Slot {ApClient.Slot}, {ApClient.ScoutCount} locations scouted");
-            if (SeedPlan.Ready) ImGui.Text($"Items placed from {(SeedPlan.FromPayload ? "the seed's data" : "scouts")}; {SeedPlan.UnsupportedCount} spot(s) given directly instead");
+            ImGui.Text($"Slot {ApClient.Slot}, {ApClient.ScoutCount} locations");
+            if (SeedPlan.Ready)
+            {
+                string source = SeedPlan.Source switch
+                {
+                    SeedBuild.Source.Rolls => "Seed loaded",
+                    SeedBuild.Source.WholePatch => "Seed loaded (pre-0.6 world)",
+                    _ => "Items only (unsupported world version)",
+                };
+                int unplaced = SeedPlan.UnsupportedCount;
+                ImGui.Text(unplaced > 0 ? $"{source}, {unplaced} unplaced" : source);
+            }
         }
         if (!Game.Available)
         {
-            ImGui.TextDisabled("Game not running.");
+            ImGui.TextDisabled("Game not running");
             return;
         }
         int stage = GameWatch.StageId;
         ImGui.Text($"Game state: {GameWatch.State}");
         ImGui.Text(stage < 0 ? "Stage: none" : $"Stage: {(Stage)stage} (0x{stage:X2}), area {Game.Area}, room {Game.Room}");
         ImGui.Checkbox("Log flag changes", ref GameWatch.Enabled);
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Logs every castle flag the game changes: useful for bug reports, noisy otherwise.");
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip("For bug reports. Noisy.");
     }
 
     // ---- log ----

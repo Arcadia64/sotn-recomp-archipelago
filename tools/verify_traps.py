@@ -44,7 +44,9 @@ def main():
 
     world_type = AutoWorldRegister.world_types[GAME]
     package = world_type.__module__
-    logic = sys.modules[f"{package}.Logic"]
+    rules = sys.modules[f"{package}.Rules"]
+    in_logic = {atom[1] for name in sys.modules[f"{package}.Locations"].locations
+                for way in rules.alternatives(rules.location_rule(name)) for atom in way if atom[0] == "item"}
     assert TRAPS <= set(world_type.item_name_to_id)
     default = sys.modules[f"{package}.Options"].TrapPercentage.default
 
@@ -77,8 +79,7 @@ def main():
             kept = [item.name for item in base_pool if item.classification != ItemClassification.filler]
             for name in set(kept):
                 check(pool.count(name) >= kept.count(name), f"{options}: lost {name}")
-            check(not any(i in TRAPS for sets in logic.export_logic(made, 1)["locations"].values()
-                          for s in sets[1] for i in s), f"{options}: the logic mentions a trap")
+            check(not in_logic & TRAPS, f"{options}: the logic mentions a trap")
 
             distribute_items_restrictive(made)
             call_all(made, "post_fill")
