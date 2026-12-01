@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.6.0
+
+Test build. Made for SymphonyRecomp v1.2.0p. v1.1.2p still works. Needs Archipelago 0.6.7 or newer.
+
+- New `tricks_in_logic` option, off by default: the logic no longer expects mid-air Gravity boots jumps, dive kicks off enemies or the Clock Tower bridge with only the Gravity boots. Flying means Soul of bat, or Form of mist with Power of mist. Turn it on for fdelduque's logic
+- Logic fixes: the items under the clock room always need the Cube of zoe, and so do the four under the inverted one; the Osafune katana can't be reached as mist; the Life Vessel left of the clock room is in reach with a jump when the Colosseum's back door is open
+- New `all_bosses` option: the goal also takes every boss of the castles in your seed. The Items window counts them
+- Presets: "Generate Template Options" now also writes a start with the movement relics, a start with the wolf relics (both after sotn.io's presets), an open castle, the first castle only, and all bosses
+- New "On death" setting in the Connection window: reload your save right after the death animation, without the Game Over screen. On for DeathLink deaths by default
+- A DeathLink that arrives while you're dying or loading no longer kills you again once you're back
+- Slot data is much smaller: about 1.4 KB for a default seed instead of 34 KB. A seed sends only its random rolls now, and the mod works out item placement and option tweaks itself
+- The logic is written with Archipelago's Rule Builder, and the map uses the mod's own copy of it
+- Fixed the apworld's manifest. It's now packaged with Archipelago's Build APWorlds
+- Shorter text in all the windows
+- Seeds made with 0.5 still work with this mod. Seeds made with this apworld need this mod
+
 ## 0.5.4
 
 Made for SymphonyRecomp v1.2.0p. v1.1.2p still works.
