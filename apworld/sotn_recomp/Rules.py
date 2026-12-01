@@ -6,16 +6,16 @@ options when generating, and tools/gen_logic_data.py writes the same rules into 
 
 Only progression items can be in a rule: Archipelago doesn't count anything else as collected.
 """
-from typing import TYPE_CHECKING, Dict, FrozenSet, Iterable, Tuple
+from typing import TYPE_CHECKING, Dict, FrozenSet, Iterable, List, NamedTuple, Optional, Tuple
 
 from rule_builder.options import OptionFilter
 from rule_builder.rules import And, False_, Filtered, Has, HasAll, HasAny, Or, Rule, True_
 from worlds.generic.Rules import add_item_rule, forbid_item
 
-from .Locations import (ABREV_TO_LOCATION, ENEMY_LOCATIONS, INVERTED_LOCATIONS, KILL_DRACULA, LOCATION_TO_ABREV,
-                        locations as LOCATIONS)
-from .Options import (CavernsBackDoor, ColosseumBackDoor, EnemysanityNeedsFaerieScroll, NoLogic, SOTNOptions,
-                      TricksInLogic, has_inverted_castle)
+from .Locations import (ABREV_TO_LOCATION, DEFEAT_RICHTER, ENEMY_LOCATIONS, INVERTED_LOCATIONS, KILL_DRACULA,
+                        LOCATION_TO_ABREV, locations as LOCATIONS)
+from .Options import (AllBosses, CavernsBackDoor, ColosseumBackDoor, EnemysanityNeedsFaerieScroll, NoLogic,
+                      SOTNOptions, TricksInLogic, has_inverted_castle)
 from .data.Constants import EXTENSIONS, RELIC_NAMES
 
 if TYPE_CHECKING:
@@ -200,8 +200,73 @@ LOCATION_RULES: Dict[str, Rule] = {
     "RNO4_Osafune katana_26": Has("Soul of bat") | MID_AIR_HIGH_JUMPS,
 }
 
-# The goal's event location.
-GOAL_RULES: Dict[str, Rule] = {KILL_DRACULA: DRACULA}
+# ---- Bosses (all_bosses) ----
+
+TIME_ATTACK_RECORDS = 0x03CA28  # the game's time attack records, four bytes each: a boss's is written when it dies
+
+
+class Boss(NamedTuple):
+    name: str
+    spot: str    # where its reward is: the boss is in that location's region, and takes what the location takes
+    record: int  # its time attack record, which is how the mod knows it's beaten
+
+    @property
+    def event(self) -> str:
+        """The event location that stands for beating it."""
+        return f"Defeat {self.name}"
+
+    @property
+    def defeated(self) -> str:
+        """The event item at that location."""
+        return f"{self.name} defeated"
+
+    @property
+    def inverted(self) -> bool:
+        return ABREV_TO_LOCATION[self.spot] in INVERTED_LOCATIONS
+
+
+def _boss(name: str, spot: str, record: Optional[int] = None) -> Boss:
+    if record is None:  # a boss drop's location has the address of the record
+        record = (LOCATIONS[ABREV_TO_LOCATION[spot]]["kill_time"] - TIME_ATTACK_RECORDS) // 4
+    return Boss(name, spot, record)
+
+
+BOSSES: List[Boss] = [
+    _boss("Slogra and Gaibon", "NZ0_Life Vessel_boss"),
+    _boss("Doppleganger 10", "NO1_Life Vessel_boss"),
+    _boss("Lesser Demon", "LIB_Life Vessel_boss"),
+    _boss("Karasuman", "NZ1_Life Vessel_boss"),
+    _boss("Hippogryph", "DAI_Life Vessel_boss"),
+    _boss("Minotaur and Werewolf", "ARE_Life Vessel_boss"),
+    _boss("Olrox", "NO2_Life Vessel_boss"),
+    _boss("Scylla", "NO4_Life Vessel_boss"),
+    _boss("Succubus", "NO4_Gold ring_10", record=9),
+    _boss("Cerberus", "CHI_Life Vessel_boss"),
+    _boss("Granfaloon", "CAT_Life Vessel_boss"),
+    _boss("Darkwing Bat", "Ring of vlad"),
+    _boss("Akmodan II", "Rib of vlad"),
+    _boss("Medusa", "Heart of vlad"),
+    _boss("The Creature", "Tooth of vlad"),
+    _boss("Death", "Eye of vlad"),
+    _boss("Trio", "RARE_Life Vessel_8"),
+    _boss("Beelzebub", "RNZ0_Life Vessel_boss"),
+    _boss("Doppleganger 40", "RNO4_Life Vessel_boss"),
+    _boss("Galamoth", "RCAT_Life Vessel_boss"),
+]
+
+
+def _all_bosses(inverted_castle: bool) -> Rule:
+    """Every boss of the seed's castles beaten, with all_bosses; nothing without it."""
+    return HasAll(*[boss.defeated for boss in BOSSES if inverted_castle or not boss.inverted],
+                  options=[OptionFilter(AllBosses, 1)], filtered_resolution=True)
+
+
+# The goal's event location, and with all_bosses an event for each boss.
+GOAL_RULES: Dict[str, Rule] = {
+    KILL_DRACULA: DRACULA & _all_bosses(True),
+    DEFEAT_RICHTER: _all_bosses(False),
+    **{boss.event: LOCATION_RULES.get(boss.spot, True_()) for boss in BOSSES},
+}
 
 # With enemysanity_needs_faerie_scroll, every enemy location also needs the Faerie scroll.
 ENEMY_SCROLL = Has("Faerie scroll", options=[OptionFilter(EnemysanityNeedsFaerieScroll, 1)], filtered_resolution=True)

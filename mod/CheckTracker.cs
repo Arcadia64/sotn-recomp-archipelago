@@ -179,11 +179,49 @@ static class CheckTracker
         if (!GoalReached(m))
         {
             bool richter = RichterIsGoal;
-            if (!(richter ? RichterDefeated(m) : DraculaDefeated(m))) return;
+            if (!(richter ? RichterDefeated(m) : DraculaDefeated(m)))
+            {
+                _toldBossesLeft = false;
+                return;
+            }
+            // all_bosses: the last fight alone isn't the goal.
+            int left = BossesLeft(m).Count;
+            if (left > 0)
+            {
+                if (!_toldBossesLeft)
+                {
+                    Log.Info($"{(richter ? "Richter" : "Dracula")} defeated, but the goal takes every boss: {left} left");
+                    ApClient.ShowToast("Goal", left == 1 ? "1 boss left" : $"{left} bosses left", 10f);
+                }
+                _toldBossesLeft = true;
+                return;
+            }
             m.WriteU8(GoalFlagAddr, (byte)(m.ReadU8(GoalFlagAddr) | GoalBit));
             Log.Info($"goal reached: {(richter ? "Richter" : "Dracula")} defeated");
         }
         ApClient.ReachGoal();
+    }
+
+    static bool _toldBossesLeft;
+
+    // all_bosses: the seed's bosses, and the ones still standing. The game writes a boss's time attack record
+    // when it dies, and keeps the records in the save.
+    public static IEnumerable<string> Bosses()
+    {
+        if (ApClient.OptionInt("all_bosses") == 0) yield break;
+        bool inverted = !RichterIsGoal;
+        foreach (var (name, _, inInverted) in LogicData.Bosses)
+            if (inverted || !inInverted) yield return name;
+    }
+
+    public static List<string> BossesLeft(IMemory m)
+    {
+        var left = new List<string>();
+        if (ApClient.OptionInt("all_bosses") == 0) return left;
+        bool inverted = !RichterIsGoal;
+        foreach (var (name, record, inInverted) in LogicData.Bosses)
+            if ((inverted || !inInverted) && m.ReadU32(Progress.TimeAttackAddr + (uint)(record * 4)) == 0) left.Add(name);
+        return left;
     }
 
     public static bool GoalReached(IMemory m) => (m.ReadU8(GoalFlagAddr) & GoalBit) != 0;

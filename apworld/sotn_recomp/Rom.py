@@ -711,6 +711,8 @@ def write_tokens(world: "SotnWorld", patch: SotnPatchData):
     dopp10_item = 0xffff
 
     for loc in world.multiworld.get_locations(world.player):
+        if loc.address is None:
+            continue  # an event (the goal, a boss with all_bosses): nothing in the game holds it
         # Your own traps are placed like other players' items: the mod shows a badge and sets them off.
         own_item = loc.item and loc.item.player == world.player and loc.item.name not in trap_items
         # Save Jewel of open item

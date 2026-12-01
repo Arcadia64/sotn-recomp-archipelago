@@ -20,6 +20,12 @@ class Goal(Choice):
     default = 0
 
 
+class AllBosses(Toggle):
+    """Your goal also takes every boss: the 11 of the castle and, with goal defeat_dracula, the 9 of the inverted
+    castle. Beating Dracula (or Richter) with a boss still standing doesn't finish your game."""
+    display_name = "All bosses"
+
+
 # ---- Item pool ----
 
 class ItemPool(Choice):
@@ -404,6 +410,7 @@ class RandomMusic(Toggle):
 @dataclass
 class SOTNOptions(PerGameCommonOptions):
     goal: Goal
+    all_bosses: AllBosses
     accessibility: ItemsAccessibility
     start_inventory_from_pool: StartInventoryPool
     item_pool: ItemPool
@@ -453,7 +460,7 @@ class SOTNOptions(PerGameCommonOptions):
 
 sotn_option_groups = [
     OptionGroup("Goal", [
-        Goal,
+        Goal, AllBosses,
     ]),
     OptionGroup("Item pool", [
         ItemPool, RandomizeOtherItems, PowerfulItems, BossDrops, Enemysanity, EnemysanityNeedsFaerieScroll,

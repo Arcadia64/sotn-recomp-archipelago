@@ -209,6 +209,18 @@ public sealed class ItemsPanel : IPanel
         bool fly = have.Has(SoulOfBat) || have.Has(FormOfMist) && have.Has(PowerOfMist)
                    || tricks && have.Has(GravityBoots) && have.Has(LeapStone);
         Check(fly, tricks ? "Flight: bat, mist + power, or boots + leap stone" : "Flight: bat, or mist + power");
+
+        // all_bosses: how many are beaten, from the save's time attack records.
+        int bosses = CheckTracker.Bosses().Count();
+        if (bosses == 0) return;
+        if (have.Save is not { } save)
+        {
+            Check(false, $"Bosses: ? / {bosses}");
+            return;
+        }
+        var left = CheckTracker.BossesLeft(save);
+        Check(left.Count == 0, $"Bosses: {bosses - left.Count} / {bosses}");
+        if (left.Count > 0 && ImGui.IsItemHovered()) ImGui.SetTooltip(string.Join("\n", left));
     }
 
     static void Check(bool done, string text)
@@ -248,6 +260,7 @@ public sealed class ItemsPanel : IPanel
         IMemory? _save;                                  // the save being played, when it's this seed's
         readonly Dictionary<long, int> _onTheWay = [];   // received, not given to the save yet
         public bool FromSave => _save != null;
+        public IMemory? Save => _save;
 
         public static Owned Get()
         {

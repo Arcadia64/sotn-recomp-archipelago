@@ -83,6 +83,15 @@ def render(world_type, module):
         "    [",
     ]
     lines += [f"        ({ap_id}, {cs(region)}, {rule}), // {name}" for ap_id, region, rule, name in spots]
+    lines += [
+        "    ];",
+        "",
+        "    // The bosses all_bosses asks for: name, time attack record (written when the boss dies), and whether",
+        "    // it's in the inverted castle.",
+        "    public static readonly (string Name, int Record, bool Inverted)[] Bosses =",
+        "    [",
+    ]
+    lines += [f"        ({cs(boss.name)}, {boss.record}, {'true' if boss.inverted else 'false'})," for boss in rules.BOSSES]
     lines += ["    ];", "}", ""]
     return "\n".join(lines), len(interned), len(exits), len(spots)
 

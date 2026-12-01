@@ -8,7 +8,7 @@ from Options import AssembleOptions
 from .Items import SotnItem, items, relic_table, item_id_to_name, JUNK_ITEMS, swap_in_powerful
 from .Locations import locations, SotnLocation, KILL_DRACULA, DEFEAT_RICHTER, INVERTED_RELICS
 from .Regions import create_regions, logic_fingerprint
-from .Rules import set_rules
+from .Rules import BOSSES, set_rules
 from .Options import SOTNOptions, StartingArea, has_inverted_castle, sotn_option_groups
 from .Rom import SotnPatchData, write_tokens
 from .Recomp import recomp_payload
@@ -35,6 +35,15 @@ class SotnWeb(WebWorld):
 
     tutorials = [setup]
     option_groups = sotn_option_groups
+    # Ready-made option sets: "Generate Template Options" writes a file for each. The two starts are after
+    # sotn.io's Nimble and Lycanthrope presets, as far as starting relics go.
+    options_presets = {
+        "Nimble start": {"start_inventory_from_pool": {"Soul of bat": 1, "Leap stone": 1, "Gravity boots": 1}},
+        "Wolf start": {"start_inventory_from_pool": {"Soul of wolf": 1, "Power of wolf": 1, "Skill of wolf": 1}},
+        "Open castle": {"open_shortcuts": True, "starting_area": "random_castle"},
+        "First castle": {"goal": "defeat_richter", "open_shortcuts": True},
+        "All bosses": {"all_bosses": True},
+    }
 
 
 EXTRA_ADD = ["Duplicator", "Crissaegrim", "Ring of varda", "Mablung sword", "Masamune", "Marsil", "Yasutsuna"]
@@ -93,6 +102,12 @@ class SotnWorld(World):
         return SotnItem(name, classification, data["id"], self.player)
 
     def create_items(self) -> None:
+        # all_bosses: each boss's event holds its own item, before the spots left to fill are counted.
+        boss_events = {boss.event: boss.defeated for boss in BOSSES}
+        for loc in self.multiworld.get_locations(self.player):
+            if loc.name in boss_events:
+                loc.place_locked_item(self.create_event(boss_events[loc.name]))
+
         added_items = 1  # the goal's event
         itempool: typing.List[SotnItem] = []
         active_locations = self.multiworld.get_unfilled_locations(self.player)

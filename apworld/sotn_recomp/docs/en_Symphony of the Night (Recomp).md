@@ -25,6 +25,9 @@ Defeat Dracula in the Reverse Center Cube. Reaching him takes the five relics of
 With the `goal` option set to `defeat_richter`, the game ends at Richter in the Castle Keep instead (saving him counts
 too). It's a shorter game: the reverse castle isn't part of the seed.
 
+With `all_bosses` on, either goal also takes every boss of the castles in your seed. The mod's Items window counts
+them, and beating Dracula or Richter with a boss still standing doesn't finish your game.
+
 ## Which items can be in another player's world?
 
 All of them: equipment, consumables, relics, life and heart vessels. Also traps (unless `trap_percentage` is 0), which
@@ -85,3 +88,5 @@ is fdelduque's, which can expect:
   often as you like, and sideways if you hold a direction. With both relics you count as able to fly.
 - Dive kicks off enemies to gain height (Down + Jump after the second jump).
 - Getting over the Clock Tower's collapsing bridge with only the Gravity boots.
+
+[sotn.io's FAQ](https://sotn.io/faq/) explains the mid-air jump.

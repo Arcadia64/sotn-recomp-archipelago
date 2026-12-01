@@ -647,4 +647,30 @@ static partial class LogicData
         (539, "Black Marble Gallery", 36), // Enemysanity - Guardian
         (540, "Cave", 36), // Enemysanity - Death
     ];
+
+    // The bosses all_bosses asks for: name, time attack record (written when the boss dies), and whether
+    // it's in the inverted castle.
+    public static readonly (string Name, int Record, bool Inverted)[] Bosses =
+    [
+        ("Slogra and Gaibon", 6, false),
+        ("Doppleganger 10", 2, false),
+        ("Lesser Demon", 17, false),
+        ("Karasuman", 10, false),
+        ("Hippogryph", 7, false),
+        ("Minotaur and Werewolf", 4, false),
+        ("Olrox", 1, false),
+        ("Scylla", 5, false),
+        ("Succubus", 9, false),
+        ("Cerberus", 13, false),
+        ("Granfaloon", 3, false),
+        ("Darkwing Bat", 20, true),
+        ("Akmodan II", 19, true),
+        ("Medusa", 15, true),
+        ("The Creature", 16, true),
+        ("Death", 12, true),
+        ("Trio", 11, true),
+        ("Beelzebub", 8, true),
+        ("Doppleganger 40", 18, true),
+        ("Galamoth", 21, true),
+    ];
 }

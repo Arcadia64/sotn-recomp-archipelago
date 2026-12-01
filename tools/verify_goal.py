@@ -8,6 +8,7 @@ For goal defeat_dracula, the world must keep what it always had. For goal defeat
   - with every item, Richter and every location can be reached; with nothing, Richter can't;
   - Richter takes exactly a way to fly (and what's on the way to the Keep, which is less than a way to fly);
   - starts in the inverted castle turn into starts in the castle.
+With all_bosses, each boss of the seed's castles has an event, and the goal takes them all.
 
 Usage: ref/archipelago/.venv/Scripts/python.exe tools/verify_goal.py
 """
@@ -145,6 +146,34 @@ def main():
         area = options.get("starting_area", 0)
         check(world.options.starting_area.value == (1 if area in (1, 2, 3) else 0),
               f"starting_area {area} became {world.options.starting_area.value}")
+
+    # all_bosses: an event for each boss of the seed's castles, each holding its own item, and the goal takes
+    # them all on top of what it took before.
+    bosses = sys.modules[f"{package}.Rules"].BOSSES
+    for goal, name, count in ((0, dracula, 20), (1, richter, 11)):
+        print(f"all_bosses, goal {goal}")
+        made = build({"goal": goal, "all_bosses": 1})
+        world = made.worlds[1]
+        events = {boss.event: boss.defeated for boss in bosses}
+        held = {loc.name: loc.item.name for loc in made.get_locations(1) if loc.name in events and loc.item}
+        check(len(held) == count, f"all_bosses, goal {goal}: {len(held)} boss events, expected {count}")
+        check(all(events[event] == item for event, item in held.items()), "a boss event holds another boss's item")
+        check(len(made.itempool) == len(made.get_unfilled_locations(1)), "the pool doesn't fit with boss events")
+        check(made.get_location(name, 1).can_reach(made.get_all_state(False)), "the goal can't be reached with every item")
+        # Soul of bat alone gets to Richter, but not to every boss (Scylla is behind the Jewel of open).
+        for all_bosses in (0, 1):
+            made = build({"goal": 1, "all_bosses": all_bosses})
+            state = state_with(made, made.worlds[1], ["Soul of bat"])
+            state.sweep_for_advancements()
+            reached = made.get_location(richter, 1).can_reach(state)
+            check(reached == (not all_bosses), f"all_bosses {all_bosses}: Richter {'reached' if reached else 'not reached'} with Soul of bat alone")
+        for seed in range(20):
+            made = setup_multiworld(world_type, seed=seed, options={"goal": goal, "all_bosses": 1})
+            try:
+                distribute_items_restrictive(made)
+                check(made.can_beat_game(), f"all_bosses, goal {goal}, seed {seed}: can't be beaten")
+            except FillError as error:
+                check(False, f"all_bosses, goal {goal}, seed {seed}: {str(error).splitlines()[0]}")
 
     # The tightest fill there is: a solo key_items seed, where only the Life Vessels can go on the boss drops.
     for goal in (0, 1):

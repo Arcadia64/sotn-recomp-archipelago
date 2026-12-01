@@ -27,7 +27,8 @@ press F1, open Mods and enable Archipelago. To update, just replace the zip.
 "Symphony of the Night (Recomp)", so it won't conflict with the BizHawk version.
 
 **YAML:** use `Symphony-of-the-Night-Recomp.yaml` from the release, or generate a template from the launcher. All
-the options are explained in the file.
+the options are explained in the file. The launcher also writes a few presets: starting with the movement relics
+or the wolf relics, an open castle, the first castle only, and all bosses.
 
 ## Playing
 
@@ -39,7 +40,7 @@ Then start a new game or load your save. Each save is tied to its seed and the m
 your PC, so you can keep playing offline. Everything syncs when you reconnect.
 
 The goal is beating Dracula, or with `goal: defeat_richter`, beating Richter in the Castle Keep for a shorter game
-(no inverted castle).
+(no inverted castle). With `all_bosses`, every boss has to be beaten too.
 
 With DeathLink on, a death that comes from another player reloads your last save right after the death animation,
 without the Game Over screen. "On death" in the Connection window changes that.
@@ -82,7 +83,7 @@ things along the way:
 - A built-in map, item tracker and text client
 - Offline play, with saves tied to their seed
 - Reworded option names and some fixes (see the [changelog](CHANGELOG.md))
-- A shorter goal (`goal: defeat_richter`) and traps (`trap_percentage`)
+- A shorter goal (`goal: defeat_richter`), an all-bosses goal (`all_bosses`) and traps (`trap_percentage`)
 - Logic without movement tricks by default (`tricks_in_logic` turns them on)
 
 ## What the mod changes
