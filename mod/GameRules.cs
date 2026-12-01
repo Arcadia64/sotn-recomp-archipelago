@@ -29,6 +29,8 @@ static class GameRules
 
     // A death we caused is not sent back out.
     const long OwnKillGraceFrames = 60 * 20;
+    // No DeathLink kill right after a load or a respawn: the save point's wake-up isn't interrupted.
+    const long AfterLoadFrames = 60 * 3;
 
     static GameState _lastState = (GameState)0xFF;
     static int _lastStage = -1;
@@ -38,6 +40,7 @@ static class GameRules
     static int _reportedFor = -1;
     static long _killedByLinkAt = -100000;
     static string? _pendingDeath;
+    static long _inPlaySince;   // the frame Alucard's game was last entered (a load or a respawn)
     static bool _remindedAtMenu;
 
     public static void Tick(IMemory m, long frame)
@@ -52,11 +55,22 @@ static class GameRules
         bool inAlucardGame = state == GameState.Play && m.ReadU8(Progress.CastleFlagsAddr + PastIntroFlag) == 1;
         bool linked = connected && SaveLink.Check(m) == SaveLink.Status.ThisSeed;
 
+        // Only a living Alucard in play can take a death. One that arrives on the title, on a loading screen or
+        // while he's already dying is dropped, so it can't kill him again as soon as he's back (a pause, the map
+        // or a cutscene only delay it).
+        if (_pendingDeath != null && !(inAlucardGame && Alive(m)))
+        {
+            Log.Info($"DeathLink ({_pendingDeath}) not taken: Alucard isn't alive in play");
+            _pendingDeath = null;
+        }
+
+        if (state == GameState.GameOver && _lastState == GameState.Play) DiedByLink = false;
         if (linked)
         {
             SendDeathIfDied(m, state, frame);
             if (inAlucardGame)
             {
+                if (_lastState != GameState.Play) _inPlaySince = frame;
                 ApplyDeathLink(m, frame);
                 AutoHeal(m);
                 OpenShortcuts(m, stage);
@@ -77,10 +91,24 @@ static class GameRules
 
     public static void OnDeathLink(string cause) => _pendingDeath = cause;
 
+    // Whether the death that led to the current Game Over state was a DeathLink's (for Respawn, whose hook runs on
+    // the frame after this is worked out).
+    public static bool DiedByLink { get; private set; }
+
+    // Respawn loaded the save in place of the Game Over screen.
+    public static void OnRespawn() => _pendingDeath = null;
+
+    static bool Alive(IMemory m)
+    {
+        if (m.ReadU32(HpAddr) == 0) return false;
+        byte step = m.ReadU8(PlayerStepAddr);
+        return step is not (16 or 17) && ((PlayerStatus)m.ReadU32(Player.StatusFlagsAddr) & PlayerStatus.Dead) == 0;
+    }
+
     static void ApplyDeathLink(IMemory m, long frame)
     {
         if (_pendingDeath == null || ApClient.OptionInt("death_link") == 0 || CheckTracker.GoalReached(m)) { _pendingDeath = null; return; }
-        if (!SafeToKill(m)) return;
+        if (!SafeToKill(m) || frame - _inPlaySince < AfterLoadFrames) return;
 
         Log.Info($"DeathLink: {_pendingDeath}");
         ApClient.ShowToast("DeathLink", _pendingDeath);
@@ -114,7 +142,14 @@ static class GameRules
         if (state != GameState.GameOver || _lastState != GameState.Play) return;
         if (m.ReadU8(Progress.CastleFlagsAddr + PastIntroFlag) != 1 || _lastStage == PrologueStage) return;
         if (ApClient.OptionInt("death_link") == 0) return;
-        if (frame - _killedByLinkAt < OwnKillGraceFrames) return;
+        // This Game Over is that kill's, and uses it up: after a respawn the next death can come before the
+        // window ends, and it has to be sent. (The window still runs out by itself for a kill a fairy undoes.)
+        if (frame - _killedByLinkAt < OwnKillGraceFrames)
+        {
+            _killedByLinkAt = -100000;
+            DiedByLink = true;
+            return;
+        }
 
         string where = ZoneData.Names.TryGetValue(_lastStage, out var zone) ? $" in {zone}" : "";
         Log.Info($"DeathLink: sending our death{where}");
@@ -172,7 +207,7 @@ static class GameRules
         {
             GameApi.AddToInventory(LibraryCard, (int)EquipKind.Hand);
             Log.Info($"gave a Library card so you can leave {toName}");
-            ApClient.ShowToast("Archipelago", "Got a Library card to escape");
+            ApClient.ShowToast("Archipelago", "Library card added: no way out");
         }
 
         if (to == CaveStage && m.ReadU8(Progress.CastleFlagsAddr + CaveDemonWallFlag) == 0)
@@ -214,6 +249,6 @@ static class GameRules
         if (state != GameState.MainMenu) { _remindedAtMenu = false; return; }
         if (connected || _remindedAtMenu) return;
         _remindedAtMenu = true;
-        ApClient.ShowToast("Archipelago", "Not connected. A new game needs the connection (menu bar > Archipelago > Connection); saves you've played on this PC can also be loaded offline.");
+        ApClient.ShowToast("Archipelago", "Not connected. New games need a connection.");
     }
 }
