@@ -162,6 +162,9 @@ LOCATION_RULES: Dict[str, Rule] = {
 
     # TOP - Castle Keep
     **_each(JUMP, "TOP_Turquoise_0", "TOP_Turkey_1"),
+    # The attic over the save room: the lift goes up to the save room for anyone, and the shaft above it has
+    # ledges a second jump apart. (Upstream had it with the top of the Keep, which takes flying.)
+    "TOP_Falchion_12": JUMP,
 
     # RCAT - Floating Catacombs
     **_each(INVERTED_SPIKES, "RCAT_Resist thunder_2", "RCAT_Resist fire_3", "RCAT_Karma coin_4", "RCAT_Karma coin_5",

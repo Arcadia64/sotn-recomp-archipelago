@@ -5,7 +5,7 @@ namespace SotnArchipelago;
 static partial class LogicData
 {
     // Which rules these are (the world's Regions.logic_fingerprint, which a seed has in its slot data).
-    public const string Fingerprint = "0685c5bc3f75";
+    public const string Fingerprint = "4af1e31e47b4";
     public const string Start = "Menu";
 
     // A rule holds if any of its alternatives does: the player has all its items, and the seed's options
@@ -302,7 +302,7 @@ static partial class LogicData
         (194, "Upper Castle Keep", 0), // Castle Keep - Hidden Stair Room Right Yellow Vase 2
         (195, "Upper Castle Keep", 0), // Castle Keep - Hidden Stair Room Right Statue 1
         (196, "Upper Castle Keep", 0), // Castle Keep - Hidden Stair Room Right Statue 2
-        (197, "Upper Castle Keep", 0), // Castle Keep - Attic by Elevator Surround by Torches
+        (197, "Lower Castle Keep", 3), // Castle Keep - Attic by Elevator Surround by Torches
         (198, "Upper Castle Keep", 0), // Castle Keep - Open Area Top Right Room Item 1
         (199, "Upper Castle Keep", 0), // Castle Keep - Open Area Top Right Room Item 3
         (200, "Upper Castle Keep", 0), // Castle Keep - Open Area Top Right Room Item 2

@@ -148,7 +148,7 @@ _LOWER_OLROX = {"NO2_Broadsword_4", "NO2_Onyx_5", "NO2_Cheese_6", "NO2_Spectral 
                 "NO2_Hammer_enemy"}
 _LOWER_CAVERNS = {"NO4_Shiitake_35", "NO4_Life Vessel_6", "Merman statue", "NO4_Frozen shade_enemy"}
 _LOWER_CLOCK_TOWER = {"NZ1_Pentagram_1", "NZ1_Magic missile_0"}
-_LOWER_KEEP = {"TOP_Tyrfing_3", "TOP_Turquoise_0", "TOP_Turkey_1", "Leap stone"}
+_LOWER_KEEP = {"TOP_Tyrfing_3", "TOP_Turquoise_0", "TOP_Turkey_1", "TOP_Falchion_12", "Leap stone"}
 
 
 def region_of(name: str, inverted_castle: bool = True) -> Optional[str]:
