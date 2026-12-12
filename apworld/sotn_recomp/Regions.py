@@ -14,8 +14,8 @@ from rule_builder.rules import HasAll, Rule, True_
 from .Locations import SotnLocation, locations, ZONE, LOCATION_TO_ABREV, KILL_DRACULA, DEFEAT_RICHTER
 from .Options import has_inverted_castle
 from .Locations import ABREV_TO_LOCATION
-from .Rules import (BOSSES, CAVERNS_DOOR_OPEN, COLOSSEUM_DOOR_OPEN, DRACULA, FLYING, GRAVITY_BOOTS_TRICK, INVERTED,
-                    JEWEL, JUMP, LEAP_OR_FLYING, alternatives, location_rule, with_options)
+from .Rules import (BOSSES, CAVERNS_DOOR_OPEN, COLOSSEUM_DOOR_OPEN, DRACULA, FLYING, GRAVITY_BOOTS_TRICK, HIGH_JUMP,
+                    INVERTED, JEWEL, JUMP, LEAP_OR_FLYING, alternatives, location_rule, with_options)
 from .data.Constants import EXTENSIONS
 from .data.Zones import INVERTED_ZONES
 
@@ -95,6 +95,9 @@ CONNECTIONS: List[Connection] = [
     Connection("Lower Clock Tower", "Upper Clock Tower", LEAP_OR_FLYING | GRAVITY_BOOTS_TRICK),
     Connection("Upper Clock Tower", "Lower Castle Keep"),
     Connection("Lower Castle Keep", "Upper Castle Keep", FLYING),
+    # The Clock Tower's door is a floor up from where the Royal Chapel comes in: a high jump up the narrow shaft
+    # over the moving platforms. It opens on the far side of the bridge.
+    Connection("Lower Castle Keep", "Upper Clock Tower", HIGH_JUMP),
     Connection("Upper Castle Keep", "Reverse Castle Keep", INVERTED),
     Connection("Lower Castle Keep", "Royal Chapel"),
 

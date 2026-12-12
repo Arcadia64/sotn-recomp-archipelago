@@ -140,7 +140,10 @@ LOCATION_RULES: Dict[str, Rule] = {
 
     # NO3 - Castle Entrance
     "NO3_Life Vessel_8": FLYING,
-    "NO3_Holy mail_5": HIGH_JUMP,
+    # The ledge right under the ceiling, with exactly Alucard's height above it: flown onto. A Gravity boots jump
+    # from the floor hits the ceiling one pixel short of it. (Upstream had the Gravity boots here; sotn.io and the
+    # PopTracker pack have flying.)
+    "NO3_Holy mail_5": FLYING,
     "NO3_Life Vessel_6": JEWEL | True_(options=CAVERNS_DOOR_OPEN),
     **_each(WOLF_AND_BAT, "NO3_Life apple_2", "NP3_Jewel sword_9"),
 
@@ -149,11 +152,16 @@ LOCATION_RULES: Dict[str, Rule] = {
             "NO4_Nunchaku_36"),
     "NO4_Herald shield_7": LEAP_OR_FLYING,
     "NO4_Zircon_9": JUMP,
-    "NO4_Onyx_22": MERMAN_STATUE | FLYING,
+    # The alcove over the water the ferryman crosses. (Upstream also took mid-air high jumps; sotn.io and the
+    # PopTracker pack don't.)
+    "NO4_Onyx_22": MERMAN_STATUE | FLIGHT,
     "NO4_Elixir_25": HOLY_SYMBOL & MERMAN_STATUE,
     **_each(LEAP_OR_FLYING, "NO4_Life Vessel_28", "NO4_Heart Vessel_29"),
     # The alcove behind the waterfall, far above any floor: flown to, or dropped into from the top of the falls.
     "NO4_Secret boots_31": LEAP_OR_FLYING | GRAVITY_BOOTS_TRICK,
+    # A notch half-way down the waterfall's left wall, only passed while falling from the top: a second jump
+    # gets across to that wall first, and without one the fall has to be steered there. (Upstream had no rule.)
+    "NO4_Shiitake_32": LEAP_OR_FLYING | True_(options=TRICKS),
     "NO4_Toadstool_33": JUMP,
 
     # NZ1 - Clock Tower

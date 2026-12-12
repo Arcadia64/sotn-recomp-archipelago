@@ -5,7 +5,7 @@ namespace SotnArchipelago;
 static partial class LogicData
 {
     // Which rules these are (the world's Regions.logic_fingerprint, which a seed has in its slot data).
-    public const string Fingerprint = "4af1e31e47b4";
+    public const string Fingerprint = "b46c8ae0733b";
     public const string Start = "Menu";
 
     // A rule holds if any of its alternatives does: the player has all its items, and the seed's options
@@ -19,11 +19,11 @@ static partial class LogicData
         /* 4 */ [new([], [("no_logic", Test.Eq, 1)]), new(["Gold ring", "Silver ring"], [])],
         /* 5 */ [new(["Leap stone"], []), new(["Soul of bat"], []), new([], [("no_logic", Test.Eq, 1)]), new(["Form of mist", "Power of mist"], []), new(["Gravity boots"], [("tricks_in_logic", Test.Eq, 1)])],
         /* 6 */ [new(["Soul of bat"], []), new([], [("no_logic", Test.Eq, 1)]), new(["Form of mist", "Power of mist"], []), new(["Gravity boots", "Leap stone"], [("tricks_in_logic", Test.Eq, 1)])],
-        /* 7 */ [new([], [("no_logic", Test.Eq, 1)]), new(["Holy glasses", "Soul of bat"], []), new(["Form of mist", "Holy glasses", "Power of mist"], []), new(["Gravity boots", "Holy glasses", "Leap stone"], [("tricks_in_logic", Test.Eq, 1)])],
-        /* 8 */ [new([], [("colosseum_back_door", Test.Eq, 1)])],
-        /* 9 */ [new(["Leap stone"], []), new(["Soul of bat"], []), new([], [("no_logic", Test.Eq, 1)]), new(["Form of mist", "Power of mist"], [])],
-        /* 10 */ [new([], [("no_logic", Test.Eq, 1)]), new(["Eye of vlad", "Heart of vlad", "Holy glasses", "Rib of vlad", "Ring of vlad", "Soul of bat", "Tooth of vlad"], []), new(["Eye of vlad", "Form of mist", "Heart of vlad", "Holy glasses", "Power of mist", "Rib of vlad", "Ring of vlad", "Tooth of vlad"], []), new(["Eye of vlad", "Gravity boots", "Heart of vlad", "Holy glasses", "Leap stone", "Rib of vlad", "Ring of vlad", "Tooth of vlad"], [("tricks_in_logic", Test.Eq, 1)])],
-        /* 11 */ [new(["Gravity boots"], []), new(["Soul of bat"], []), new([], [("no_logic", Test.Eq, 1)]), new(["Form of mist", "Power of mist"], [])],
+        /* 7 */ [new(["Gravity boots"], []), new(["Soul of bat"], []), new([], [("no_logic", Test.Eq, 1)]), new(["Form of mist", "Power of mist"], [])],
+        /* 8 */ [new([], [("no_logic", Test.Eq, 1)]), new(["Holy glasses", "Soul of bat"], []), new(["Form of mist", "Holy glasses", "Power of mist"], []), new(["Gravity boots", "Holy glasses", "Leap stone"], [("tricks_in_logic", Test.Eq, 1)])],
+        /* 9 */ [new([], [("colosseum_back_door", Test.Eq, 1)])],
+        /* 10 */ [new(["Leap stone"], []), new(["Soul of bat"], []), new([], [("no_logic", Test.Eq, 1)]), new(["Form of mist", "Power of mist"], [])],
+        /* 11 */ [new([], [("no_logic", Test.Eq, 1)]), new(["Eye of vlad", "Heart of vlad", "Holy glasses", "Rib of vlad", "Ring of vlad", "Soul of bat", "Tooth of vlad"], []), new(["Eye of vlad", "Form of mist", "Heart of vlad", "Holy glasses", "Power of mist", "Rib of vlad", "Ring of vlad", "Tooth of vlad"], []), new(["Eye of vlad", "Gravity boots", "Heart of vlad", "Holy glasses", "Leap stone", "Rib of vlad", "Ring of vlad", "Tooth of vlad"], [("tricks_in_logic", Test.Eq, 1)])],
         /* 12 */ [new([], [("no_logic", Test.Eq, 1)]), new(["Echo of bat", "Soul of bat"], []), new(["Gravity boots", "Spike breaker"], []), new(["Leap stone", "Spike breaker"], []), new(["Soul of bat", "Spike breaker"], []), new(["Form of mist", "Power of mist", "Spike breaker"], [])],
         /* 13 */ [new(["Demon card"], []), new([], [("no_logic", Test.Eq, 1)])],
         /* 14 */ [new(["Gravity boots"], []), new(["Soul of bat"], []), new([], [("no_logic", Test.Eq, 1)]), new(["Form of mist", "Power of mist"], []), new(["Leap stone"], [("tricks_in_logic", Test.Eq, 1)])],
@@ -35,25 +35,26 @@ static partial class LogicData
         /* 20 */ [new([], [("no_logic", Test.Eq, 1)]), new(["Soul of bat", "Soul of wolf"], [])],
         /* 21 */ [new(["Jewel of open"], []), new([], [("caverns_back_door", Test.Ne, 0)]), new([], [("no_logic", Test.Eq, 1)])],
         /* 22 */ [new(["Holy symbol"], []), new([], [("no_logic", Test.Eq, 1)])],
-        /* 23 */ [new(["Merman statue"], []), new(["Soul of bat"], []), new([], [("no_logic", Test.Eq, 1)]), new(["Form of mist", "Power of mist"], []), new(["Gravity boots", "Leap stone"], [("tricks_in_logic", Test.Eq, 1)])],
+        /* 23 */ [new(["Merman statue"], []), new(["Soul of bat"], []), new([], [("no_logic", Test.Eq, 1)]), new(["Form of mist", "Power of mist"], [])],
         /* 24 */ [new([], [("no_logic", Test.Eq, 1)]), new(["Holy symbol", "Merman statue"], [])],
-        /* 25 */ [new(["Merman statue"], []), new([], [("no_logic", Test.Eq, 1)])],
-        /* 26 */ [new(["Gravity boots"], []), new(["Soul of bat"], []), new([], [("no_logic", Test.Eq, 1)]), new([], [("tricks_in_logic", Test.Eq, 1)]), new(["Form of mist", "Power of mist"], [])],
-        /* 27 */ [new(["Soul of bat"], []), new([], [("no_logic", Test.Eq, 1)]), new(["Form of mist", "Power of mist"], []), new(["Gravity boots", "Spike breaker"], []), new(["Leap stone", "Spike breaker"], [])],
-        /* 28 */ [new([], [("no_logic", Test.Eq, 1)]), new(["Form of mist", "Power of mist"], []), new(["Form of mist", "Spike breaker"], [])],
-        /* 29 */ [new(["Form of mist"], []), new([], [("no_logic", Test.Eq, 1)])],
-        /* 30 */ [new(["Cube of zoe"], []), new([], [("no_logic", Test.Eq, 1)])],
-        /* 31 */ [new(["Form of mist"], []), new(["Soul of bat"], []), new(["Soul of wolf"], []), new([], [("no_logic", Test.Eq, 1)])],
-        /* 32 */ [new(["Leap stone"], []), new(["Soul of bat"], []), new([], [("no_logic", Test.Eq, 1)])],
-        /* 33 */ [new(["Gravity boots"], []), new([], [("no_logic", Test.Eq, 1)])],
-        /* 34 */ [new([], [("no_logic", Test.Eq, 1)]), new(["Gravity boots", "Holy symbol"], [])],
-        /* 35 */ [new(["Soul of bat"], []), new([], [("no_logic", Test.Eq, 1)]), new(["Gravity boots", "Leap stone"], [("tricks_in_logic", Test.Eq, 1)])],
-        /* 36 */ [new([], [("enemysanity_needs_faerie_scroll", Test.Ne, 1)]), new([], [("no_logic", Test.Eq, 1)]), new(["Faerie scroll"], [("enemysanity_needs_faerie_scroll", Test.Eq, 1)])],
-        /* 37 */ [new([], [("no_logic", Test.Eq, 1)]), new(["Gravity boots"], [("enemysanity_needs_faerie_scroll", Test.Ne, 1)]), new(["Leap stone"], [("enemysanity_needs_faerie_scroll", Test.Ne, 1)]), new(["Soul of bat"], [("enemysanity_needs_faerie_scroll", Test.Ne, 1)]), new(["Faerie scroll", "Gravity boots"], [("enemysanity_needs_faerie_scroll", Test.Eq, 1)]), new(["Faerie scroll", "Leap stone"], [("enemysanity_needs_faerie_scroll", Test.Eq, 1)]), new(["Faerie scroll", "Soul of bat"], [("enemysanity_needs_faerie_scroll", Test.Eq, 1)]), new(["Form of mist", "Power of mist"], [("enemysanity_needs_faerie_scroll", Test.Ne, 1)]), new(["Faerie scroll", "Form of mist", "Power of mist"], [("enemysanity_needs_faerie_scroll", Test.Eq, 1)])],
-        /* 38 */ [new([], [("no_logic", Test.Eq, 1)]), new(["Holy symbol"], [("enemysanity_needs_faerie_scroll", Test.Ne, 1)]), new(["Faerie scroll", "Holy symbol"], [("enemysanity_needs_faerie_scroll", Test.Eq, 1)])],
-        /* 39 */ [new([], [("no_logic", Test.Eq, 1)]), new(["Gravity boots"], [("enemysanity_needs_faerie_scroll", Test.Ne, 1)]), new(["Soul of bat"], [("enemysanity_needs_faerie_scroll", Test.Ne, 1)]), new(["Faerie scroll", "Gravity boots"], [("enemysanity_needs_faerie_scroll", Test.Eq, 1)]), new(["Faerie scroll", "Soul of bat"], [("enemysanity_needs_faerie_scroll", Test.Eq, 1)]), new(["Form of mist", "Power of mist"], [("enemysanity_needs_faerie_scroll", Test.Ne, 1)]), new(["Faerie scroll", "Form of mist", "Power of mist"], [("enemysanity_needs_faerie_scroll", Test.Eq, 1)])],
-        /* 40 */ [new([], [("no_logic", Test.Eq, 1)]), new(["Soul of bat"], [("enemysanity_needs_faerie_scroll", Test.Ne, 1)]), new(["Faerie scroll", "Soul of bat"], [("enemysanity_needs_faerie_scroll", Test.Eq, 1)]), new(["Form of mist", "Power of mist"], [("enemysanity_needs_faerie_scroll", Test.Ne, 1)]), new(["Faerie scroll", "Form of mist", "Power of mist"], [("enemysanity_needs_faerie_scroll", Test.Eq, 1)]), new(["Form of mist", "Gravity boots", "Leap stone"], [("enemysanity_needs_faerie_scroll", Test.Ne, 1), ("tricks_in_logic", Test.Eq, 1)]), new(["Gravity boots", "Leap stone", "Soul of wolf"], [("enemysanity_needs_faerie_scroll", Test.Ne, 1), ("tricks_in_logic", Test.Eq, 1)]), new(["Faerie scroll", "Form of mist", "Gravity boots", "Leap stone"], [("enemysanity_needs_faerie_scroll", Test.Eq, 1), ("tricks_in_logic", Test.Eq, 1)]), new(["Faerie scroll", "Gravity boots", "Leap stone", "Soul of wolf"], [("enemysanity_needs_faerie_scroll", Test.Eq, 1), ("tricks_in_logic", Test.Eq, 1)])],
-        /* 41 */ [new([], [("no_logic", Test.Eq, 1)]), new(["Demon card"], [("enemysanity_needs_faerie_scroll", Test.Ne, 1)]), new(["Demon card", "Faerie scroll"], [("enemysanity_needs_faerie_scroll", Test.Eq, 1)])],
+        /* 25 */ [new(["Leap stone"], []), new(["Soul of bat"], []), new([], [("no_logic", Test.Eq, 1)]), new([], [("tricks_in_logic", Test.Eq, 1)]), new(["Form of mist", "Power of mist"], [])],
+        /* 26 */ [new(["Merman statue"], []), new([], [("no_logic", Test.Eq, 1)])],
+        /* 27 */ [new(["Gravity boots"], []), new(["Soul of bat"], []), new([], [("no_logic", Test.Eq, 1)]), new([], [("tricks_in_logic", Test.Eq, 1)]), new(["Form of mist", "Power of mist"], [])],
+        /* 28 */ [new(["Soul of bat"], []), new([], [("no_logic", Test.Eq, 1)]), new(["Form of mist", "Power of mist"], []), new(["Gravity boots", "Spike breaker"], []), new(["Leap stone", "Spike breaker"], [])],
+        /* 29 */ [new([], [("no_logic", Test.Eq, 1)]), new(["Form of mist", "Power of mist"], []), new(["Form of mist", "Spike breaker"], [])],
+        /* 30 */ [new(["Form of mist"], []), new([], [("no_logic", Test.Eq, 1)])],
+        /* 31 */ [new(["Cube of zoe"], []), new([], [("no_logic", Test.Eq, 1)])],
+        /* 32 */ [new(["Form of mist"], []), new(["Soul of bat"], []), new(["Soul of wolf"], []), new([], [("no_logic", Test.Eq, 1)])],
+        /* 33 */ [new(["Leap stone"], []), new(["Soul of bat"], []), new([], [("no_logic", Test.Eq, 1)])],
+        /* 34 */ [new(["Gravity boots"], []), new([], [("no_logic", Test.Eq, 1)])],
+        /* 35 */ [new([], [("no_logic", Test.Eq, 1)]), new(["Gravity boots", "Holy symbol"], [])],
+        /* 36 */ [new(["Soul of bat"], []), new([], [("no_logic", Test.Eq, 1)]), new(["Gravity boots", "Leap stone"], [("tricks_in_logic", Test.Eq, 1)])],
+        /* 37 */ [new([], [("enemysanity_needs_faerie_scroll", Test.Ne, 1)]), new([], [("no_logic", Test.Eq, 1)]), new(["Faerie scroll"], [("enemysanity_needs_faerie_scroll", Test.Eq, 1)])],
+        /* 38 */ [new([], [("no_logic", Test.Eq, 1)]), new(["Gravity boots"], [("enemysanity_needs_faerie_scroll", Test.Ne, 1)]), new(["Leap stone"], [("enemysanity_needs_faerie_scroll", Test.Ne, 1)]), new(["Soul of bat"], [("enemysanity_needs_faerie_scroll", Test.Ne, 1)]), new(["Faerie scroll", "Gravity boots"], [("enemysanity_needs_faerie_scroll", Test.Eq, 1)]), new(["Faerie scroll", "Leap stone"], [("enemysanity_needs_faerie_scroll", Test.Eq, 1)]), new(["Faerie scroll", "Soul of bat"], [("enemysanity_needs_faerie_scroll", Test.Eq, 1)]), new(["Form of mist", "Power of mist"], [("enemysanity_needs_faerie_scroll", Test.Ne, 1)]), new(["Faerie scroll", "Form of mist", "Power of mist"], [("enemysanity_needs_faerie_scroll", Test.Eq, 1)])],
+        /* 39 */ [new([], [("no_logic", Test.Eq, 1)]), new(["Holy symbol"], [("enemysanity_needs_faerie_scroll", Test.Ne, 1)]), new(["Faerie scroll", "Holy symbol"], [("enemysanity_needs_faerie_scroll", Test.Eq, 1)])],
+        /* 40 */ [new([], [("no_logic", Test.Eq, 1)]), new(["Gravity boots"], [("enemysanity_needs_faerie_scroll", Test.Ne, 1)]), new(["Soul of bat"], [("enemysanity_needs_faerie_scroll", Test.Ne, 1)]), new(["Faerie scroll", "Gravity boots"], [("enemysanity_needs_faerie_scroll", Test.Eq, 1)]), new(["Faerie scroll", "Soul of bat"], [("enemysanity_needs_faerie_scroll", Test.Eq, 1)]), new(["Form of mist", "Power of mist"], [("enemysanity_needs_faerie_scroll", Test.Ne, 1)]), new(["Faerie scroll", "Form of mist", "Power of mist"], [("enemysanity_needs_faerie_scroll", Test.Eq, 1)])],
+        /* 41 */ [new([], [("no_logic", Test.Eq, 1)]), new(["Soul of bat"], [("enemysanity_needs_faerie_scroll", Test.Ne, 1)]), new(["Faerie scroll", "Soul of bat"], [("enemysanity_needs_faerie_scroll", Test.Eq, 1)]), new(["Form of mist", "Power of mist"], [("enemysanity_needs_faerie_scroll", Test.Ne, 1)]), new(["Faerie scroll", "Form of mist", "Power of mist"], [("enemysanity_needs_faerie_scroll", Test.Eq, 1)]), new(["Form of mist", "Gravity boots", "Leap stone"], [("enemysanity_needs_faerie_scroll", Test.Ne, 1), ("tricks_in_logic", Test.Eq, 1)]), new(["Gravity boots", "Leap stone", "Soul of wolf"], [("enemysanity_needs_faerie_scroll", Test.Ne, 1), ("tricks_in_logic", Test.Eq, 1)]), new(["Faerie scroll", "Form of mist", "Gravity boots", "Leap stone"], [("enemysanity_needs_faerie_scroll", Test.Eq, 1), ("tricks_in_logic", Test.Eq, 1)]), new(["Faerie scroll", "Gravity boots", "Leap stone", "Soul of wolf"], [("enemysanity_needs_faerie_scroll", Test.Eq, 1), ("tricks_in_logic", Test.Eq, 1)])],
+        /* 42 */ [new([], [("no_logic", Test.Eq, 1)]), new(["Demon card"], [("enemysanity_needs_faerie_scroll", Test.Ne, 1)]), new(["Demon card", "Faerie scroll"], [("enemysanity_needs_faerie_scroll", Test.Eq, 1)])],
     ];
 
     // From region, to region, rule.
@@ -73,9 +74,10 @@ static partial class LogicData
         ("Lower Clock Tower", "Upper Clock Tower", 5),
         ("Upper Clock Tower", "Lower Castle Keep", 0),
         ("Lower Castle Keep", "Upper Castle Keep", 6),
-        ("Upper Castle Keep", "Reverse Castle Keep", 7),
+        ("Lower Castle Keep", "Upper Clock Tower", 7),
+        ("Upper Castle Keep", "Reverse Castle Keep", 8),
         ("Lower Castle Keep", "Royal Chapel", 0),
-        ("Royal Chapel", "Colosseum", 8),
+        ("Royal Chapel", "Colosseum", 9),
         ("Royal Chapel", "Lower Castle Keep", 0),
         ("Lower Underground Caverns", "Upper Underground Caverns", 6),
         ("Lower Olrox's Quarters", "Colosseum", 0),
@@ -86,11 +88,11 @@ static partial class LogicData
         ("Upper Olrox's Quarters", "Lower Olrox's Quarters", 0),
         ("Upper Underground Caverns", "Lower Underground Caverns", 0),
         ("Upper Underground Caverns", "Succubus Underground Caverns", 6),
-        ("Upper Underground Caverns", "Abandoned Mine", 9),
+        ("Upper Underground Caverns", "Abandoned Mine", 10),
         ("Abandoned Mine", "Catacombs", 0),
         ("Reverse Castle Keep", "Reverse Colosseum", 0),
         ("Reverse Castle Keep", "Floating Catacombs", 0),
-        ("Reverse Castle Keep", "Reverse Center Cube", 10),
+        ("Reverse Castle Keep", "Reverse Center Cube", 11),
         ("Reverse Castle Keep", "Cave", 0),
         ("Reverse Castle Keep", "Anti-Chapel", 0),
         ("Reverse Castle Keep", "Forbidden Library", 0),
@@ -112,15 +114,15 @@ static partial class LogicData
         (4, "Colosseum", 0), // Colosseum First Part - Next to Royal Chapel Passage
         (5, "Colosseum", 0), // Colosseum First Part - Before Minotaurus & Werewolf
         (6, "Colosseum", 0), // Colosseum First Part - Bottom Right Room
-        (7, "Colosseum", 11), // Colosseum Junction Tunnel - Attic
+        (7, "Colosseum", 7), // Colosseum Junction Tunnel - Attic
         (8, "Colosseum", 0), // Colosseum Second Part - Behind Mist Crate
         (9, "Catacombs", 0), // Catacombs Upper - After Save Point Breakable Wall
-        (10, "Catacombs", 11), // Catacombs Bottom - Above Discus Lord Breakable Wall Room
+        (10, "Catacombs", 7), // Catacombs Bottom - Above Discus Lord Breakable Wall Room
         (11, "Catacombs", 0), // Catacombs Bottom - After Save Point
         (12, "Catacombs", 0), // Catacombs Bottom - After Granfaloon
         (13, "Catacombs", 12), // Catacombs After Dark Spiked Area - Bottom Left Breakable
-        (14, "Catacombs", 11), // Catacombs Bottom - Above Discus Lord Red Vase 2
-        (15, "Catacombs", 11), // Catacombs Bottom - Above Discus Lord Red Vase 1
+        (14, "Catacombs", 7), // Catacombs Bottom - Above Discus Lord Red Vase 2
+        (15, "Catacombs", 7), // Catacombs Bottom - Above Discus Lord Red Vase 1
         (16, "Catacombs", 0), // Catacombs Upper - After Save Point
         (17, "Catacombs", 0), // Catacombs Bottom - After Crypt Left Item
         (18, "Catacombs", 0), // Catacombs Bottom - After Crypt Right Item
@@ -188,8 +190,8 @@ static partial class LogicData
         (80, "Marble Gallery", 4), // Marble Gallery - Inside Clock Right Item
         (81, "Marble Gallery", 2), // Marble Gallery - Bellow Red Trap Door Right Item
         (82, "Marble Gallery", 2), // Marble Gallery - Bellow Red Trap Door Left Item
-        (83, "Marble Gallery", 11), // Marble Gallery - Descend to Entrance Item 2
-        (84, "Marble Gallery", 11), // Marble Gallery - Descend to Entrance Item 1
+        (83, "Marble Gallery", 7), // Marble Gallery - Descend to Entrance Item 2
+        (84, "Marble Gallery", 7), // Marble Gallery - Descend to Entrance Item 1
         (85, "Center Cube", 0), // Marble Gallery - Item Given by Maria
         (86, "Marble Gallery", 0), // Marble Gallery - Descend to Entrance Item 3
         (87, "Marble Gallery", 6), // Marble Gallery - Middle clock Right Item
@@ -218,7 +220,7 @@ static partial class LogicData
         (110, "Castle Entrance", 0), // Entrance - Right Alcove in Cube of Zoe Room
         (111, "Castle Entrance", 20), // Entrance - Wolf/Bat Secret Room Right Item
         (112, "Castle Entrance", 0), // Entrance - Behind Stone Wall in Cube of Zoe Room
-        (113, "Castle Entrance", 11), // Entrance - Attic Above Mermans
+        (113, "Castle Entrance", 6), // Entrance - Attic Above Mermans
         (114, "Castle Entrance", 21), // Entrance - By Underground Caverns Bottom Exit
         (115, "Castle Entrance", 0), // Entrance - Castle Entrance Teleport Exit
         (116, "Castle Entrance", 6), // Entrance - Attic Near Start Gate Right item
@@ -233,7 +235,7 @@ static partial class LogicData
         (125, "Upper Underground Caverns", 22), // Underground Caverns - Top Underwater Item
         (126, "Upper Underground Caverns", 22), // Underground Caverns - Bottom Underwater Item
         (127, "Lower Underground Caverns", 0), // Underground Caverns - Hidden Room Behind Waterfall
-        (128, "Upper Underground Caverns", 9), // Underground Caverns - Top Left Room From Waterfall
+        (128, "Upper Underground Caverns", 10), // Underground Caverns - Top Left Room From Waterfall
         (129, "Upper Underground Caverns", 3), // Underground Caverns - Red Vase on Ledge Next to Marble Gallery
         (130, "Succubus Underground Caverns", 0), // Underground Caverns Succubus Side - Succubus item
         (131, "Upper Underground Caverns", 0), // Underground Caverns - Room Behind Breakable Wall Close to Stairway
@@ -253,15 +255,15 @@ static partial class LogicData
         (145, "Upper Underground Caverns", 24), // Underground Caverns Ice Area - Underwater Item 3
         (146, "Upper Underground Caverns", 0), // Underground Caverns - Bellow Stairway
         (147, "Upper Underground Caverns", 0), // Underground Caverns - Alcove Next to Drowned Guards
-        (148, "Upper Underground Caverns", 9), // Underground Caverns - Bellow Wooden Bridge Left Item
-        (149, "Upper Underground Caverns", 9), // Underground Caverns - Bellow Wooden Bridge Right Item
+        (148, "Upper Underground Caverns", 10), // Underground Caverns - Bellow Wooden Bridge Left Item
+        (149, "Upper Underground Caverns", 10), // Underground Caverns - Bellow Wooden Bridge Right Item
         (150, "Upper Underground Caverns", 0), // Underground Caverns - Underwater Stream
         (151, "Upper Underground Caverns", 5), // Underground Caverns - Alcove Behind Waterfall
-        (152, "Upper Underground Caverns", 0), // Underground Caverns - Waterfall Upper Item
+        (152, "Upper Underground Caverns", 25), // Underground Caverns - Waterfall Upper Item
         (153, "Upper Underground Caverns", 3), // Underground Caverns - Waterfall Bottom Item
         (154, "Lower Underground Caverns", 0), // Underground Caverns - Next to Castle Entrance Passage
         (155, "Upper Underground Caverns", 22), // Underground Caverns - Air Pocket Item
-        (156, "Upper Underground Caverns", 25), // Underground Caverns Ice Area - After Ferryman
+        (156, "Upper Underground Caverns", 26), // Underground Caverns Ice Area - After Ferryman
         (157, "Lower Underground Caverns", 0), // Underground Caverns - After Ferryman
         (158, "Alchemy Laboratory", 0), // Alchemy Lab. - Globe by the Bottom Entrance
         (159, "Alchemy Laboratory", 0), // Alchemy Lab. - Globe in Hidden Room Behind Breakable Wall
@@ -272,17 +274,17 @@ static partial class LogicData
         (164, "Alchemy Laboratory", 0), // Alchemy Lab. - Flame Near Spike Switch
         (165, "Alchemy Laboratory", 0), // Alchemy Lab. - Item by Cannon
         (166, "Alchemy Laboratory", 0), // Alchemy Lab. - Globe in Big Room With Axe Lord and Spittle Bone
-        (167, "Alchemy Laboratory", 11), // Alchemy Lab. - Globe in Attic With Powerup Tanks
-        (168, "Alchemy Laboratory", 11), // Alchemy Lab. - Globe in Upper-left Room of Slogra and Gaibon
+        (167, "Alchemy Laboratory", 7), // Alchemy Lab. - Globe in Attic With Powerup Tanks
+        (168, "Alchemy Laboratory", 7), // Alchemy Lab. - Globe in Upper-left Room of Slogra and Gaibon
         (169, "Lower Clock Tower", 0), // Clock Tower - Bellow Broken Bridge Item 2
         (170, "Lower Clock Tower", 0), // Clock Tower - Bellow Broken Bridge Item 1
         (171, "Upper Clock Tower", 0), // Clock Tower - Rotating Gears Puzzle Room Item 1
         (172, "Upper Clock Tower", 0), // Clock Tower - Rotating Gears Puzzle Room Item 2
         (173, "Upper Clock Tower", 0), // Clock Tower - Rotating Gears Puzzle Room Item 3
         (174, "Upper Clock Tower", 0), // Clock Tower - Behind Breakable Wall Close to Bronze Statue
-        (175, "Upper Clock Tower", 26), // Clock Tower - On Top of Column Item 2
-        (176, "Upper Clock Tower", 26), // Clock Tower - On Top of Column Item 1
-        (177, "Upper Clock Tower", 26), // Clock Tower - On Top of Column Item 3
+        (175, "Upper Clock Tower", 27), // Clock Tower - On Top of Column Item 2
+        (176, "Upper Clock Tower", 27), // Clock Tower - On Top of Column Item 1
+        (177, "Upper Clock Tower", 27), // Clock Tower - On Top of Column Item 3
         (178, "Upper Clock Tower", 0), // Clock Tower - Gears Puzzle Room Breakable Wall Room Left Item
         (179, "Upper Clock Tower", 0), // Clock Tower - Gears Puzzle Room Breakable Wall Room Right Item
         (180, "Upper Clock Tower", 0), // Clock Tower - Before Karasuman Breakable Wall Item 2
@@ -321,13 +323,13 @@ static partial class LogicData
         (213, "Reverse Colosseum", 0), // Reverse Colosseum Left Part - Right Item on Floor
         (214, "Floating Catacombs", 0), // Floating Catacombs Bottom - After Save Point Item
         (215, "Floating Catacombs", 0), // Floating Catacombs Bottom - After Save Point Breakable Wall
-        (216, "Floating Catacombs", 27), // Floating Catacombs After Spike Tunnel - Top Left Vase
-        (217, "Floating Catacombs", 27), // Floating Catacombs After Spike Tunnel - Top Right Vase
-        (218, "Floating Catacombs", 27), // Floating Catacombs After Spike Tunnel - Bottom Left Vase
-        (219, "Floating Catacombs", 27), // Floating Catacombs After Spike Tunnel - Bottom Right Vase
-        (220, "Floating Catacombs", 27), // Floating Catacombs After Spike Tunnel - Deep Left Item
-        (221, "Floating Catacombs", 27), // Floating Catacombs After Spike Tunnel - Deep Right Item
-        (222, "Floating Catacombs", 27), // Floating Catacombs After Spike Tunnel - Deep Right Breakable Wall Item
+        (216, "Floating Catacombs", 28), // Floating Catacombs After Spike Tunnel - Top Left Vase
+        (217, "Floating Catacombs", 28), // Floating Catacombs After Spike Tunnel - Top Right Vase
+        (218, "Floating Catacombs", 28), // Floating Catacombs After Spike Tunnel - Bottom Left Vase
+        (219, "Floating Catacombs", 28), // Floating Catacombs After Spike Tunnel - Bottom Right Vase
+        (220, "Floating Catacombs", 28), // Floating Catacombs After Spike Tunnel - Deep Left Item
+        (221, "Floating Catacombs", 28), // Floating Catacombs After Spike Tunnel - Deep Right Item
+        (222, "Floating Catacombs", 28), // Floating Catacombs After Spike Tunnel - Deep Right Breakable Wall Item
         (223, "Floating Catacombs", 0), // Floating Catacombs Upper - Start of Crypt Left Item
         (224, "Floating Catacombs", 0), // Floating Catacombs Upper - Start of Crypt Right Item
         (225, "Floating Catacombs", 0), // Floating Catacombs Upper - After Crypt Cave Upper Red Vase
@@ -360,7 +362,7 @@ static partial class LogicData
         (252, "Anti-Chapel", 0), // Anti-Chapel Tower 2 - Bottom Item
         (253, "Anti-Chapel", 0), // Anti-Chapel Tower 1 - Bottom Item
         (254, "Anti-Chapel", 0), // Anti-Chapel Tower 1 - Red Vase
-        (255, "Anti-Chapel", 28), // Anti-Chapel - After Spiked Tunnel
+        (255, "Anti-Chapel", 29), // Anti-Chapel - After Spiked Tunnel
         (256, "Anti-Chapel", 0), // Anti-Chapel - Next to Upper Save Point
         (257, "Anti-Chapel", 0), // Medusa Kill Item
         (258, "Forbidden Library", 0), // Forbidden Library - Inner Study Red Vase
@@ -371,22 +373,22 @@ static partial class LogicData
         (263, "Forbidden Library", 0), // Forbidden Library Main Area - Bottom Right Room Right Item
         (264, "Forbidden Library", 0), // Forbidden Library Inner Part - Bottom Left Room Green Candle
         (265, "Forbidden Library", 0), // Forbidden Library Inner Part - Bottom Left Room Behind Bookshelf
-        (266, "Forbidden Library", 29), // Forbidden Library Inner Part - Behind Mist Crate
+        (266, "Forbidden Library", 30), // Forbidden Library Inner Part - Behind Mist Crate
         (267, "Black Marble Gallery", 0), // Black Marble Gallery - Corridor to Entrance Item on Spike Trap
         (268, "Black Marble Gallery", 0), // Black Marble Gallery - Ascend to Entrance Item on Floor 2
         (269, "Black Marble Gallery", 0), // Black Marble Gallery - Ascend to Entrance Item on Floor 1
         (270, "Black Marble Gallery", 0), // Black Marble Gallery - Middle Clock Right Item
         (271, "Black Marble Gallery", 0), // Black Marble Gallery - Middle Clock Left Item
-        (272, "Black Marble Gallery", 30), // Black Marble Gallery - Left Clock Second Room Item on Left
-        (273, "Black Marble Gallery", 30), // Black Marble Gallery - Left Clock Second Room Item on Right
-        (274, "Black Marble Gallery", 30), // Black Marble Gallery - Left Clock First Room Item on Left
-        (275, "Black Marble Gallery", 30), // Black Marble Gallery - Left Clock First Room Item on Right
+        (272, "Black Marble Gallery", 31), // Black Marble Gallery - Left Clock Second Room Item on Left
+        (273, "Black Marble Gallery", 31), // Black Marble Gallery - Left Clock Second Room Item on Right
+        (274, "Black Marble Gallery", 31), // Black Marble Gallery - Left Clock First Room Item on Left
+        (275, "Black Marble Gallery", 31), // Black Marble Gallery - Left Clock First Room Item on Right
         (276, "Black Marble Gallery", 2), // Black Marble Gallery - Behind Magic Blue Door
         (277, "Black Marble Gallery", 0), // Black Marble Gallery - Hole on the Ceiling
-        (278, "Black Marble Gallery", 10), // Black Marble Gallery - Item Inside the Clock
+        (278, "Black Marble Gallery", 11), // Black Marble Gallery - Item Inside the Clock
         (279, "Reverse Outer Wall", 0), // Reverse Outer Wall - Item at the Top
-        (280, "Reverse Outer Wall", 29), // Reverse Outer Wall - Mist Crate Room Left Item
-        (281, "Reverse Outer Wall", 29), // Reverse Outer Wall - Mist Crate Room Right Item
+        (280, "Reverse Outer Wall", 30), // Reverse Outer Wall - Mist Crate Room Left Item
+        (281, "Reverse Outer Wall", 30), // Reverse Outer Wall - Mist Crate Room Right Item
         (282, "Reverse Outer Wall", 0), // Reverse Outer Wall - Red Vase Near Door to BMG
         (283, "Reverse Outer Wall", 0), // Reverse Outer Wall - Yellow Vase on Alcove Near Creature
         (284, "Reverse Outer Wall", 0), // Reverse Outer Wall - Item on the Floor Near Creature
@@ -405,8 +407,8 @@ static partial class LogicData
         (297, "Death Wing's Lair", 0), // Death Wing's Lair Path to Anti-Chapel - Bellow Wooden Pedestal
         (298, "Death Wing's Lair", 0), // Death Wing's Lair Path to Anti-Chapel - Breakable Floor Room
         (299, "Death Wing's Lair", 0), // Death Wing's Lair - Attic Before Akmodan II
-        (300, "Death Wing's Lair", 31), // Death Wing's Lair - After Akmodan II
-        (301, "Death Wing's Lair", 31), // Death Wing's Lair - Akmodan II Item
+        (300, "Death Wing's Lair", 32), // Death Wing's Lair - After Akmodan II
+        (301, "Death Wing's Lair", 32), // Death Wing's Lair - Akmodan II Item
         (302, "Reverse Entrance", 0), // Reverse Entrance - Main Gate Bottom Left Item
         (303, "Reverse Entrance", 0), // Reverse Entrance - Main Gate Bottom Right Item
         (304, "Reverse Entrance", 0), // Reverse Entrance - Breakable Ledge on Main Corridor
@@ -423,10 +425,10 @@ static partial class LogicData
         (315, "Reverse Caverns", 0), // Reverse Caverns Waterfall - Alcove 1
         (316, "Reverse Caverns", 0), // Reverse Caverns Waterfall - Alcove 2
         (317, "Reverse Caverns", 0), // Reverse Caverns Waterfall - Bottom Right Room
-        (318, "Reverse Caverns", 32), // Reverse Caverns Bottom - Underwater Stream
-        (319, "Reverse Caverns", 33), // Reverse Caverns Bottom - Underwater Top Item
-        (320, "Reverse Caverns", 34), // Reverse Caverns Bottom - Item on Air Pocket
-        (321, "Reverse Caverns", 33), // Reverse Caverns Bottom - Underwater Bottom Item
+        (318, "Reverse Caverns", 33), // Reverse Caverns Bottom - Underwater Stream
+        (319, "Reverse Caverns", 34), // Reverse Caverns Bottom - Underwater Top Item
+        (320, "Reverse Caverns", 35), // Reverse Caverns Bottom - Item on Air Pocket
+        (321, "Reverse Caverns", 34), // Reverse Caverns Bottom - Underwater Bottom Item
         (322, "Reverse Caverns", 0), // Reverse Caverns Bottom - Alcove Near Water Leak
         (323, "Reverse Caverns", 0), // Reverse Caverns Bottom - Near Stairs Hole
         (324, "Reverse Caverns", 0), // Reverse Caverns Stairs - Middle Room
@@ -444,7 +446,7 @@ static partial class LogicData
         (336, "Reverse Caverns", 0), // Reverse Caverns Doppleganger - Bottom Area Right Room
         (337, "Reverse Caverns", 0), // Reverse Caverns Ice Area - Underwater Alcove Item
         (338, "Reverse Caverns", 0), // Reverse Caverns Ice Area - Inside Cave
-        (339, "Reverse Caverns", 35), // Reverse Caverns Waterfall - Behind Waterfall Room
+        (339, "Reverse Caverns", 36), // Reverse Caverns Waterfall - Behind Waterfall Room
         (340, "Reverse Caverns", 0), // Reverse Caverns Ice Area - At End
         (341, "Necromancy Laboratory", 0), // Necromancy Lab. - Breakable Wall on Tunnel Right of Elevator Shaft
         (342, "Necromancy Laboratory", 0), // Necromancy Lab. - Bottom Room From Spike Traps
@@ -498,154 +500,154 @@ static partial class LogicData
         (390, "Upper Clock Tower", 0), // Clock Tower - Karasuman item
         (391, "Royal Chapel", 0), // Royal Chapel - Hippogryph item
         (392, "Colosseum", 0), // Colosseum - Minotaur & Werewolf item
-        (393, "Upper Olrox's Quarters", 31), // Olrox's Quarters - Olrox item
+        (393, "Upper Olrox's Quarters", 32), // Olrox's Quarters - Olrox item
         (394, "Upper Underground Caverns", 0), // Underground Caverns - Scylla item
         (395, "Abandoned Mine", 0), // Abandoned Mine - Cerberus item
         (396, "Catacombs", 0), // Catacombs - Granfaloon item
         (397, "Reverse Caverns", 0), // Reverse Caverns - Doppleganger 40 item
         (398, "Floating Catacombs", 0), // Floating Catacombs - Galamoth item
         (399, "Necromancy Laboratory", 0), // Necromancy Lab. - Beezelbub item
-        (400, "Alchemy Laboratory", 36), // Enemysanity - Blood skeleton
-        (401, "Castle Entrance", 36), // Enemysanity - Bat
-        (402, "Reverse Colosseum", 36), // Enemysanity - Stone skull
-        (403, "Castle Entrance", 36), // Enemysanity - Zombie
-        (404, "Castle Entrance", 36), // Enemysanity - Merman
-        (405, "Alchemy Laboratory", 36), // Enemysanity - Skeleton
-        (406, "Castle Entrance", 36), // Enemysanity - Warg
-        (407, "Alchemy Laboratory", 36), // Enemysanity - Bone scimitar
-        (408, "Castle Entrance", 36), // Enemysanity - Merman(red)
-        (409, "Alchemy Laboratory", 36), // Enemysanity - Spittle bone
-        (410, "Alchemy Laboratory", 36), // Enemysanity - Axe knight
-        (411, "Alchemy Laboratory", 36), // Enemysanity - Bloody zombie
-        (412, "Marble Gallery", 36), // Enemysanity - Slinger
-        (413, "Marble Gallery", 36), // Enemysanity - Ouija table
-        (414, "Marble Gallery", 36), // Enemysanity - Skelerang
-        (415, "Catacombs", 36), // Enemysanity - Thornweed
-        (416, "Alchemy Laboratory", 36), // Enemysanity - Gaibon
-        (417, "Marble Gallery", 36), // Enemysanity - Ghost
-        (418, "Marble Gallery", 36), // Enemysanity - Marionette
-        (419, "Alchemy Laboratory", 36), // Enemysanity - Slogra
-        (420, "Marble Gallery", 36), // Enemysanity - Diplocephalus
-        (421, "Long Library", 36), // Enemysanity - Flea man
-        (422, "Outer Wall", 36), // Enemysanity - Medusa head
-        (423, "Colosseum", 36), // Enemysanity - Blade soldier
-        (424, "Outer Wall", 36), // Enemysanity - Bone musket
-        (425, "Outer Wall", 36), // Enemysanity - Medusa head(yellow)
-        (426, "Marble Gallery", 36), // Enemysanity - Plate lord
-        (427, "Marble Gallery", 36), // Enemysanity - Stone rose
-        (428, "Outer Wall", 36), // Enemysanity - Axe knight(armored)
-        (429, "Marble Gallery", 36), // Enemysanity - Ctulhu
-        (430, "Outer Wall", 36), // Enemysanity - Bone archer
-        (431, "Royal Chapel", 36), // Enemysanity - Bone pillar
-        (432, "Outer Wall", 36), // Enemysanity - Doppleganger10
-        (433, "Castle Entrance", 36), // Enemysanity - Owl
-        (434, "Upper Clock Tower", 36), // Enemysanity - Phantom skull
-        (435, "Upper Underground Caverns", 36), // Enemysanity - Scylla wyrm
-        (436, "Outer Wall", 36), // Enemysanity - Skeleton ape
-        (437, "Outer Wall", 36), // Enemysanity - Spear guard
-        (438, "Long Library", 36), // Enemysanity - Spellbook
-        (439, "Royal Chapel", 36), // Enemysanity - Winged guard
-        (440, "Long Library", 36), // Enemysanity - Ectoplasm
-        (441, "Outer Wall", 36), // Enemysanity - Sword lord
-        (442, "Upper Underground Caverns", 36), // Enemysanity - Toad
-        (443, "Outer Wall", 36), // Enemysanity - Armor lord
-        (444, "Royal Chapel", 36), // Enemysanity - Corner guard
-        (445, "Long Library", 36), // Enemysanity - Dhuron
-        (446, "Upper Underground Caverns", 36), // Enemysanity - Frog
-        (447, "Lower Underground Caverns", 36), // Enemysanity - Frozen shade
-        (448, "Long Library", 36), // Enemysanity - Magic tome
-        (449, "Upper Clock Tower", 36), // Enemysanity - Skull lord
-        (450, "Royal Chapel", 36), // Enemysanity - Black crow
-        (451, "Royal Chapel", 36), // Enemysanity - Blue raven
-        (452, "Long Library", 36), // Enemysanity - Corpseweed
-        (453, "Upper Clock Tower", 36), // Enemysanity - Flail guard
-        (454, "Upper Castle Keep", 36), // Enemysanity - Flea rider
-        (455, "Lower Olrox's Quarters", 36), // Enemysanity - Spectral sword
-        (456, "Royal Chapel", 36), // Enemysanity - Bone halberd
-        (457, "Upper Underground Caverns", 36), // Enemysanity - Scylla
-        (458, "Royal Chapel", 36), // Enemysanity - Hunting girl
-        (459, "Castle Entrance", 36), // Enemysanity - Owl knight
-        (460, "Royal Chapel", 36), // Enemysanity - Spectral sword(swords)
-        (461, "Upper Clock Tower", 36), // Enemysanity - Vandal sword
-        (462, "Long Library", 37), // Enemysanity - Flea armor
-        (463, "Royal Chapel", 36), // Enemysanity - Hippogryph
-        (464, "Colosseum", 36), // Enemysanity - Paranthropus
-        (465, "Catacombs", 36), // Enemysanity - Slime
-        (466, "Colosseum", 36), // Enemysanity - Blade master
-        (467, "Catacombs", 36), // Enemysanity - Wereskeleton
-        (468, "Colosseum", 36), // Enemysanity - Grave keeper
-        (469, "Abandoned Mine", 36), // Enemysanity - Gremlin
-        (470, "Upper Clock Tower", 36), // Enemysanity - Harpy
-        (471, "Colosseum", 36), // Enemysanity - Minotaurus
-        (472, "Colosseum", 36), // Enemysanity - Werewolf
-        (473, "Catacombs", 36), // Enemysanity - Bone ark
-        (474, "Colosseum", 36), // Enemysanity - Valhalla knight
-        (475, "Upper Clock Tower", 36), // Enemysanity - Cloaked knight
-        (476, "Upper Underground Caverns", 38), // Enemysanity - Fishhead
-        (477, "Long Library", 37), // Enemysanity - Lesser demon
-        (478, "Catacombs", 36), // Enemysanity - Lossoth
-        (479, "Abandoned Mine", 36), // Enemysanity - Salem witch
-        (480, "Lower Olrox's Quarters", 36), // Enemysanity - Blade
-        (481, "Castle Entrance", 39), // Enemysanity - Gurkha
-        (482, "Lower Olrox's Quarters", 36), // Enemysanity - Hammer
-        (483, "Catacombs", 36), // Enemysanity - Discus lord
-        (484, "Upper Clock Tower", 36), // Enemysanity - Karasuman
-        (485, "Catacombs", 36), // Enemysanity - Large slime
-        (486, "Catacombs", 36), // Enemysanity - Hellfire beast
-        (487, "Abandoned Mine", 36), // Enemysanity - Cerberos
-        (488, "Upper Underground Caverns", 38), // Enemysanity - Killer fish
-        (489, "Upper Olrox's Quarters", 40), // Enemysanity - Olrox
-        (490, "Succubus Underground Caverns", 36), // Enemysanity - Succubus
-        (491, "Reverse Castle Keep", 36), // Enemysanity - Tombstone
-        (492, "Abandoned Mine", 41), // Enemysanity - Venus weed
-        (493, "Forbidden Library", 36), // Enemysanity - Lion
-        (494, "Forbidden Library", 36), // Enemysanity - Scarecrow
-        (495, "Catacombs", 36), // Enemysanity - Granfaloon
-        (496, "Forbidden Library", 36), // Enemysanity - Schmoo
-        (497, "Forbidden Library", 36), // Enemysanity - Tin man
-        (498, "Anti-Chapel", 36), // Enemysanity - Ballon pod
-        (499, "Reverse Castle Keep", 36), // Enemysanity - Yorick
-        (500, "Reverse Clock Tower", 36), // Enemysanity - Bomb knight
-        (501, "Death Wing's Lair", 36), // Enemysanity - Flying zombie
-        (502, "Necromancy Laboratory", 36), // Enemysanity - Bitterfly
-        (503, "Black Marble Gallery", 36), // Enemysanity - Jack O'bones
-        (504, "Anti-Chapel", 36), // Enemysanity - Archer
-        (505, "Reverse Colosseum", 36), // Enemysanity - Werewolf(reverse)
-        (506, "Anti-Chapel", 36), // Enemysanity - Black panther
-        (507, "Reverse Clock Tower", 36), // Enemysanity - Darkwing bat
-        (508, "Reverse Entrance", 36), // Enemysanity - Dragon rider
-        (509, "Reverse Colosseum", 36), // Enemysanity - Minotaur
-        (510, "Black Marble Gallery", 36), // Enemysanity - Nova skeleton
-        (511, "Reverse Entrance", 36), // Enemysanity - Orobourous
-        (512, "Reverse Colosseum", 36), // Enemysanity - White dragon
-        (513, "Reverse Entrance", 36), // Enemysanity - Fire warg
-        (514, "Reverse Caverns", 36), // Enemysanity - Rock knight
-        (515, "Anti-Chapel", 36), // Enemysanity - Sniper of goth
-        (516, "Anti-Chapel", 36), // Enemysanity - Spectral sword(shields)
-        (517, "Death Wing's Lair", 36), // Enemysanity - Ghost dancer
-        (518, "Reverse Entrance", 36), // Enemysanity - Warg rider
-        (519, "Reverse Caverns", 36), // Enemysanity - Cave troll
-        (520, "Reverse Caverns", 36), // Enemysanity - Dark octopus
-        (521, "Necromancy Laboratory", 36), // Enemysanity - Fire demon
-        (522, "Black Marble Gallery", 36), // Enemysanity - Gorgon
-        (523, "Death Wing's Lair", 36), // Enemysanity - Malachi
-        (524, "Death Wing's Lair", 36), // Enemysanity - Akmodan II
-        (525, "Reverse Entrance", 36), // Enemysanity - Blue venus weed
-        (526, "Reverse Caverns", 36), // Enemysanity - Doppleganger40
-        (527, "Anti-Chapel", 36), // Enemysanity - Medusa
-        (528, "Reverse Outer Wall", 36), // Enemysanity - The creature
-        (529, "Reverse Colosseum", 36), // Enemysanity - Fake Grant
-        (530, "Reverse Colosseum", 36), // Enemysanity - Fake Trevor
-        (531, "Anti-Chapel", 36), // Enemysanity - Imp
-        (532, "Reverse Colosseum", 36), // Enemysanity - Fake Sipha
-        (533, "Necromancy Laboratory", 36), // Enemysanity - Beezelbub
-        (534, "Reverse Colosseum", 36), // Enemysanity - Azaghal
-        (535, "Floating Catacombs", 36), // Enemysanity - Frozen half
-        (536, "Floating Catacombs", 36), // Enemysanity - Salome
-        (537, "Reverse Entrance", 36), // Enemysanity - Dodo bird
-        (538, "Floating Catacombs", 36), // Enemysanity - Galamoth
-        (539, "Black Marble Gallery", 36), // Enemysanity - Guardian
-        (540, "Cave", 36), // Enemysanity - Death
+        (400, "Alchemy Laboratory", 37), // Enemysanity - Blood skeleton
+        (401, "Castle Entrance", 37), // Enemysanity - Bat
+        (402, "Reverse Colosseum", 37), // Enemysanity - Stone skull
+        (403, "Castle Entrance", 37), // Enemysanity - Zombie
+        (404, "Castle Entrance", 37), // Enemysanity - Merman
+        (405, "Alchemy Laboratory", 37), // Enemysanity - Skeleton
+        (406, "Castle Entrance", 37), // Enemysanity - Warg
+        (407, "Alchemy Laboratory", 37), // Enemysanity - Bone scimitar
+        (408, "Castle Entrance", 37), // Enemysanity - Merman(red)
+        (409, "Alchemy Laboratory", 37), // Enemysanity - Spittle bone
+        (410, "Alchemy Laboratory", 37), // Enemysanity - Axe knight
+        (411, "Alchemy Laboratory", 37), // Enemysanity - Bloody zombie
+        (412, "Marble Gallery", 37), // Enemysanity - Slinger
+        (413, "Marble Gallery", 37), // Enemysanity - Ouija table
+        (414, "Marble Gallery", 37), // Enemysanity - Skelerang
+        (415, "Catacombs", 37), // Enemysanity - Thornweed
+        (416, "Alchemy Laboratory", 37), // Enemysanity - Gaibon
+        (417, "Marble Gallery", 37), // Enemysanity - Ghost
+        (418, "Marble Gallery", 37), // Enemysanity - Marionette
+        (419, "Alchemy Laboratory", 37), // Enemysanity - Slogra
+        (420, "Marble Gallery", 37), // Enemysanity - Diplocephalus
+        (421, "Long Library", 37), // Enemysanity - Flea man
+        (422, "Outer Wall", 37), // Enemysanity - Medusa head
+        (423, "Colosseum", 37), // Enemysanity - Blade soldier
+        (424, "Outer Wall", 37), // Enemysanity - Bone musket
+        (425, "Outer Wall", 37), // Enemysanity - Medusa head(yellow)
+        (426, "Marble Gallery", 37), // Enemysanity - Plate lord
+        (427, "Marble Gallery", 37), // Enemysanity - Stone rose
+        (428, "Outer Wall", 37), // Enemysanity - Axe knight(armored)
+        (429, "Marble Gallery", 37), // Enemysanity - Ctulhu
+        (430, "Outer Wall", 37), // Enemysanity - Bone archer
+        (431, "Royal Chapel", 37), // Enemysanity - Bone pillar
+        (432, "Outer Wall", 37), // Enemysanity - Doppleganger10
+        (433, "Castle Entrance", 37), // Enemysanity - Owl
+        (434, "Upper Clock Tower", 37), // Enemysanity - Phantom skull
+        (435, "Upper Underground Caverns", 37), // Enemysanity - Scylla wyrm
+        (436, "Outer Wall", 37), // Enemysanity - Skeleton ape
+        (437, "Outer Wall", 37), // Enemysanity - Spear guard
+        (438, "Long Library", 37), // Enemysanity - Spellbook
+        (439, "Royal Chapel", 37), // Enemysanity - Winged guard
+        (440, "Long Library", 37), // Enemysanity - Ectoplasm
+        (441, "Outer Wall", 37), // Enemysanity - Sword lord
+        (442, "Upper Underground Caverns", 37), // Enemysanity - Toad
+        (443, "Outer Wall", 37), // Enemysanity - Armor lord
+        (444, "Royal Chapel", 37), // Enemysanity - Corner guard
+        (445, "Long Library", 37), // Enemysanity - Dhuron
+        (446, "Upper Underground Caverns", 37), // Enemysanity - Frog
+        (447, "Lower Underground Caverns", 37), // Enemysanity - Frozen shade
+        (448, "Long Library", 37), // Enemysanity - Magic tome
+        (449, "Upper Clock Tower", 37), // Enemysanity - Skull lord
+        (450, "Royal Chapel", 37), // Enemysanity - Black crow
+        (451, "Royal Chapel", 37), // Enemysanity - Blue raven
+        (452, "Long Library", 37), // Enemysanity - Corpseweed
+        (453, "Upper Clock Tower", 37), // Enemysanity - Flail guard
+        (454, "Upper Castle Keep", 37), // Enemysanity - Flea rider
+        (455, "Lower Olrox's Quarters", 37), // Enemysanity - Spectral sword
+        (456, "Royal Chapel", 37), // Enemysanity - Bone halberd
+        (457, "Upper Underground Caverns", 37), // Enemysanity - Scylla
+        (458, "Royal Chapel", 37), // Enemysanity - Hunting girl
+        (459, "Castle Entrance", 37), // Enemysanity - Owl knight
+        (460, "Royal Chapel", 37), // Enemysanity - Spectral sword(swords)
+        (461, "Upper Clock Tower", 37), // Enemysanity - Vandal sword
+        (462, "Long Library", 38), // Enemysanity - Flea armor
+        (463, "Royal Chapel", 37), // Enemysanity - Hippogryph
+        (464, "Colosseum", 37), // Enemysanity - Paranthropus
+        (465, "Catacombs", 37), // Enemysanity - Slime
+        (466, "Colosseum", 37), // Enemysanity - Blade master
+        (467, "Catacombs", 37), // Enemysanity - Wereskeleton
+        (468, "Colosseum", 37), // Enemysanity - Grave keeper
+        (469, "Abandoned Mine", 37), // Enemysanity - Gremlin
+        (470, "Upper Clock Tower", 37), // Enemysanity - Harpy
+        (471, "Colosseum", 37), // Enemysanity - Minotaurus
+        (472, "Colosseum", 37), // Enemysanity - Werewolf
+        (473, "Catacombs", 37), // Enemysanity - Bone ark
+        (474, "Colosseum", 37), // Enemysanity - Valhalla knight
+        (475, "Upper Clock Tower", 37), // Enemysanity - Cloaked knight
+        (476, "Upper Underground Caverns", 39), // Enemysanity - Fishhead
+        (477, "Long Library", 38), // Enemysanity - Lesser demon
+        (478, "Catacombs", 37), // Enemysanity - Lossoth
+        (479, "Abandoned Mine", 37), // Enemysanity - Salem witch
+        (480, "Lower Olrox's Quarters", 37), // Enemysanity - Blade
+        (481, "Castle Entrance", 40), // Enemysanity - Gurkha
+        (482, "Lower Olrox's Quarters", 37), // Enemysanity - Hammer
+        (483, "Catacombs", 37), // Enemysanity - Discus lord
+        (484, "Upper Clock Tower", 37), // Enemysanity - Karasuman
+        (485, "Catacombs", 37), // Enemysanity - Large slime
+        (486, "Catacombs", 37), // Enemysanity - Hellfire beast
+        (487, "Abandoned Mine", 37), // Enemysanity - Cerberos
+        (488, "Upper Underground Caverns", 39), // Enemysanity - Killer fish
+        (489, "Upper Olrox's Quarters", 41), // Enemysanity - Olrox
+        (490, "Succubus Underground Caverns", 37), // Enemysanity - Succubus
+        (491, "Reverse Castle Keep", 37), // Enemysanity - Tombstone
+        (492, "Abandoned Mine", 42), // Enemysanity - Venus weed
+        (493, "Forbidden Library", 37), // Enemysanity - Lion
+        (494, "Forbidden Library", 37), // Enemysanity - Scarecrow
+        (495, "Catacombs", 37), // Enemysanity - Granfaloon
+        (496, "Forbidden Library", 37), // Enemysanity - Schmoo
+        (497, "Forbidden Library", 37), // Enemysanity - Tin man
+        (498, "Anti-Chapel", 37), // Enemysanity - Ballon pod
+        (499, "Reverse Castle Keep", 37), // Enemysanity - Yorick
+        (500, "Reverse Clock Tower", 37), // Enemysanity - Bomb knight
+        (501, "Death Wing's Lair", 37), // Enemysanity - Flying zombie
+        (502, "Necromancy Laboratory", 37), // Enemysanity - Bitterfly
+        (503, "Black Marble Gallery", 37), // Enemysanity - Jack O'bones
+        (504, "Anti-Chapel", 37), // Enemysanity - Archer
+        (505, "Reverse Colosseum", 37), // Enemysanity - Werewolf(reverse)
+        (506, "Anti-Chapel", 37), // Enemysanity - Black panther
+        (507, "Reverse Clock Tower", 37), // Enemysanity - Darkwing bat
+        (508, "Reverse Entrance", 37), // Enemysanity - Dragon rider
+        (509, "Reverse Colosseum", 37), // Enemysanity - Minotaur
+        (510, "Black Marble Gallery", 37), // Enemysanity - Nova skeleton
+        (511, "Reverse Entrance", 37), // Enemysanity - Orobourous
+        (512, "Reverse Colosseum", 37), // Enemysanity - White dragon
+        (513, "Reverse Entrance", 37), // Enemysanity - Fire warg
+        (514, "Reverse Caverns", 37), // Enemysanity - Rock knight
+        (515, "Anti-Chapel", 37), // Enemysanity - Sniper of goth
+        (516, "Anti-Chapel", 37), // Enemysanity - Spectral sword(shields)
+        (517, "Death Wing's Lair", 37), // Enemysanity - Ghost dancer
+        (518, "Reverse Entrance", 37), // Enemysanity - Warg rider
+        (519, "Reverse Caverns", 37), // Enemysanity - Cave troll
+        (520, "Reverse Caverns", 37), // Enemysanity - Dark octopus
+        (521, "Necromancy Laboratory", 37), // Enemysanity - Fire demon
+        (522, "Black Marble Gallery", 37), // Enemysanity - Gorgon
+        (523, "Death Wing's Lair", 37), // Enemysanity - Malachi
+        (524, "Death Wing's Lair", 37), // Enemysanity - Akmodan II
+        (525, "Reverse Entrance", 37), // Enemysanity - Blue venus weed
+        (526, "Reverse Caverns", 37), // Enemysanity - Doppleganger40
+        (527, "Anti-Chapel", 37), // Enemysanity - Medusa
+        (528, "Reverse Outer Wall", 37), // Enemysanity - The creature
+        (529, "Reverse Colosseum", 37), // Enemysanity - Fake Grant
+        (530, "Reverse Colosseum", 37), // Enemysanity - Fake Trevor
+        (531, "Anti-Chapel", 37), // Enemysanity - Imp
+        (532, "Reverse Colosseum", 37), // Enemysanity - Fake Sipha
+        (533, "Necromancy Laboratory", 37), // Enemysanity - Beezelbub
+        (534, "Reverse Colosseum", 37), // Enemysanity - Azaghal
+        (535, "Floating Catacombs", 37), // Enemysanity - Frozen half
+        (536, "Floating Catacombs", 37), // Enemysanity - Salome
+        (537, "Reverse Entrance", 37), // Enemysanity - Dodo bird
+        (538, "Floating Catacombs", 37), // Enemysanity - Galamoth
+        (539, "Black Marble Gallery", 37), // Enemysanity - Guardian
+        (540, "Cave", 37), // Enemysanity - Death
     ];
 
     // The bosses all_bosses asks for: name, time attack record (written when the boss dies), and whether
