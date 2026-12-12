@@ -7,8 +7,9 @@ using System.Text.Json.Nodes;
 namespace SotnArchipelago;
 
 // Which locations the player can reach in logic with what they have, for the map. The rules are the AP
-// world's own, built into the mod (LogicData) and resolved with the seed's options. Seeds from worlds before
-// 0.6 carry their rules in slot data instead (slot_data["recomp"]["logic"]), and those are used as they are.
+// world's own, built into the mod (LogicData) and resolved with the seed's options: the seed's slot data says
+// which version's (slot_data["recomp"]["logic"], a fingerprint). Seeds from worlds before 0.6 carry their
+// rules there instead, and those are used as they are.
 static class MapLogic
 {
     static LogicData.SeedRules? _rules;
@@ -23,8 +24,8 @@ static class MapLogic
         get { Refresh(); return _rules != null; }
     }
 
-    // The seed was made with other rules than this mod's copy (another version of the world), so the map
-    // doesn't show what's in reach.
+    // The seed was made with rules this mod doesn't have (a version of the world it doesn't know, like a newer
+    // one), so the map doesn't show what's in reach.
     public static bool OtherVersion
     {
         get { Refresh(); return _otherVersion; }
@@ -43,12 +44,12 @@ static class MapLogic
         {
             var logic = (ApClient.SlotData?["recomp"] as JsonObject)?["logic"];
             string? fingerprint = logic is JsonValue v && v.TryGetValue<string>(out var text) ? text : null;
-            _otherVersion = fingerprint != null && fingerprint != LogicData.Fingerprint;
             _rules = logic is JsonObject sent ? Parse(sent)
-                   : fingerprint == LogicData.Fingerprint ? LogicData.For(name => ApClient.OptionInt(name))
+                   : fingerprint != null ? LogicData.For(fingerprint, name => ApClient.OptionInt(name))
                    : null;
+            _otherVersion = fingerprint != null && _rules == null;
             if (_otherVersion)
-                Log.Error($"map: this seed's logic ({fingerprint}) isn't this mod's ({LogicData.Fingerprint}): the world and the mod are different versions, so the map doesn't show what's in reach");
+                Log.Error($"map: this mod doesn't have this seed's logic ({fingerprint}; its own is {LogicData.Fingerprint}): the world is a version the mod doesn't know, likely a newer one, so the map doesn't show what's in reach");
             _rulesFor = connection;
             _computedFor = (-1, -1, -1);
         }

@@ -55,6 +55,7 @@ static partial class LogicData
         /* 40 */ [new([], [("no_logic", Test.Eq, 1)]), new(["Gravity boots"], [("enemysanity_needs_faerie_scroll", Test.Ne, 1)]), new(["Soul of bat"], [("enemysanity_needs_faerie_scroll", Test.Ne, 1)]), new(["Faerie scroll", "Gravity boots"], [("enemysanity_needs_faerie_scroll", Test.Eq, 1)]), new(["Faerie scroll", "Soul of bat"], [("enemysanity_needs_faerie_scroll", Test.Eq, 1)]), new(["Form of mist", "Power of mist"], [("enemysanity_needs_faerie_scroll", Test.Ne, 1)]), new(["Faerie scroll", "Form of mist", "Power of mist"], [("enemysanity_needs_faerie_scroll", Test.Eq, 1)])],
         /* 41 */ [new([], [("no_logic", Test.Eq, 1)]), new(["Soul of bat"], [("enemysanity_needs_faerie_scroll", Test.Ne, 1)]), new(["Faerie scroll", "Soul of bat"], [("enemysanity_needs_faerie_scroll", Test.Eq, 1)]), new(["Form of mist", "Power of mist"], [("enemysanity_needs_faerie_scroll", Test.Ne, 1)]), new(["Faerie scroll", "Form of mist", "Power of mist"], [("enemysanity_needs_faerie_scroll", Test.Eq, 1)]), new(["Form of mist", "Gravity boots", "Leap stone"], [("enemysanity_needs_faerie_scroll", Test.Ne, 1), ("tricks_in_logic", Test.Eq, 1)]), new(["Gravity boots", "Leap stone", "Soul of wolf"], [("enemysanity_needs_faerie_scroll", Test.Ne, 1), ("tricks_in_logic", Test.Eq, 1)]), new(["Faerie scroll", "Form of mist", "Gravity boots", "Leap stone"], [("enemysanity_needs_faerie_scroll", Test.Eq, 1), ("tricks_in_logic", Test.Eq, 1)]), new(["Faerie scroll", "Gravity boots", "Leap stone", "Soul of wolf"], [("enemysanity_needs_faerie_scroll", Test.Eq, 1), ("tricks_in_logic", Test.Eq, 1)])],
         /* 42 */ [new([], [("no_logic", Test.Eq, 1)]), new(["Demon card"], [("enemysanity_needs_faerie_scroll", Test.Ne, 1)]), new(["Demon card", "Faerie scroll"], [("enemysanity_needs_faerie_scroll", Test.Eq, 1)])],
+        /* 43 */ [new(["Merman statue"], []), new(["Soul of bat"], []), new([], [("no_logic", Test.Eq, 1)]), new(["Form of mist", "Power of mist"], []), new(["Gravity boots", "Leap stone"], [("tricks_in_logic", Test.Eq, 1)])],
     ];
 
     // From region, to region, rule.
@@ -648,6 +649,62 @@ static partial class LogicData
         (538, "Floating Catacombs", 37), // Enemysanity - Galamoth
         (539, "Black Marble Gallery", 37), // Enemysanity - Guardian
         (540, "Cave", 37), // Enemysanity - Death
+    ];
+
+    // The rules of the world's earlier versions (tools/logic-versions), for seeds made with them: all the
+    // exits if they aren't the ones above, and the locations whose region or rule isn't.
+    public static readonly EarlierRules[] Earlier =
+    [
+        new("4af1e31e47b4", "0.6.0",
+            [
+                ("Menu", "Castle Entrance", 0),
+                ("Castle Entrance", "Alchemy Laboratory", 0),
+                ("Castle Entrance", "Lower Underground Caverns", 1),
+                ("Alchemy Laboratory", "Marble Gallery", 0),
+                ("Alchemy Laboratory", "Royal Chapel", 2),
+                ("Marble Gallery", "Lower Olrox's Quarters", 3),
+                ("Marble Gallery", "Center Cube", 4),
+                ("Marble Gallery", "Upper Underground Caverns", 2),
+                ("Marble Gallery", "Outer Wall", 0),
+                ("Outer Wall", "Long Library", 0),
+                ("Outer Wall", "Lower Clock Tower", 0),
+                ("Lower Clock Tower", "Upper Clock Tower", 5),
+                ("Upper Clock Tower", "Lower Castle Keep", 0),
+                ("Lower Castle Keep", "Upper Castle Keep", 6),
+                ("Upper Castle Keep", "Reverse Castle Keep", 8),
+                ("Lower Castle Keep", "Royal Chapel", 0),
+                ("Royal Chapel", "Colosseum", 9),
+                ("Royal Chapel", "Lower Castle Keep", 0),
+                ("Lower Underground Caverns", "Upper Underground Caverns", 6),
+                ("Lower Olrox's Quarters", "Colosseum", 0),
+                ("Lower Olrox's Quarters", "Royal Chapel", 0),
+                ("Lower Olrox's Quarters", "Upper Olrox's Quarters", 6),
+                ("Colosseum", "Royal Chapel", 0),
+                ("Colosseum", "Lower Olrox's Quarters", 0),
+                ("Upper Olrox's Quarters", "Lower Olrox's Quarters", 0),
+                ("Upper Underground Caverns", "Lower Underground Caverns", 0),
+                ("Upper Underground Caverns", "Succubus Underground Caverns", 6),
+                ("Upper Underground Caverns", "Abandoned Mine", 10),
+                ("Abandoned Mine", "Catacombs", 0),
+                ("Reverse Castle Keep", "Reverse Colosseum", 0),
+                ("Reverse Castle Keep", "Floating Catacombs", 0),
+                ("Reverse Castle Keep", "Reverse Center Cube", 11),
+                ("Reverse Castle Keep", "Cave", 0),
+                ("Reverse Castle Keep", "Anti-Chapel", 0),
+                ("Reverse Castle Keep", "Forbidden Library", 0),
+                ("Reverse Castle Keep", "Black Marble Gallery", 0),
+                ("Reverse Castle Keep", "Reverse Outer Wall", 0),
+                ("Reverse Castle Keep", "Death Wing's Lair", 0),
+                ("Reverse Castle Keep", "Reverse Entrance", 0),
+                ("Reverse Castle Keep", "Reverse Caverns", 0),
+                ("Reverse Castle Keep", "Necromancy Laboratory", 0),
+                ("Reverse Castle Keep", "Reverse Clock Tower", 0),
+            ],
+            [
+                (113, "Castle Entrance", 7), // Entrance - Attic Above Mermans
+                (142, "Upper Underground Caverns", 43), // Underground Caverns Ice Area - On Alcove
+                (152, "Upper Underground Caverns", 0), // Underground Caverns - Waterfall Upper Item
+            ]),
     ];
 
     // The bosses all_bosses asks for: name, time attack record (written when the boss dies), and whether

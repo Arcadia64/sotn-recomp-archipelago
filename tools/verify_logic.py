@@ -6,15 +6,20 @@ builds the world as generation does, then for random item sets compares, for eve
 Archipelago's location.can_reach(state) with what the mod's code says (run through tools/placement-check).
 Also checks that the mod's copy is the current one: its fingerprint must be the world's.
 
+The mod also has the rules of earlier versions of the world (tools/logic-versions), as what differs from this
+one's. For each, what the mod says with the same options and items is compared with those saved rules.
+
 Usage: ref/archipelago/.venv/Scripts/python.exe tools/verify_logic.py [states per option set]
 """
 import json
+import operator
 import os
 import random
 import subprocess
 import sys
 import tempfile
 
+import gen_logic_data
 import sotn_world
 
 OPTION_SETS = [
@@ -35,6 +40,21 @@ OPTION_SETS = [
 ]
 # Each of those is tried with each of these on top: the options that change nothing but the logic.
 LOGIC_VARIANTS = [{"tricks_in_logic": 0}, {"tricks_in_logic": 1}]
+
+TESTS = {"eq": operator.eq, "ne": operator.ne, "gt": operator.gt, "lt": operator.lt, "ge": operator.ge, "le": operator.le}
+
+
+def reachable_then(start, exits, spots, options, have):
+    """The locations in reach by an earlier version's saved rules (gen_logic_data.kept_versions)."""
+    def holds(rule):
+        return any(all(atom[1] in have if atom[0] == "item" else TESTS[atom[2]](options.get(atom[1], 0), atom[3])
+                       for atom in way) for way in rule)
+
+    regions, size = {start}, 0
+    while len(regions) != size:
+        size = len(regions)
+        regions |= {target for source, target, rule in exits if source in regions and holds(rule)}
+    return {ap_id for ap_id, region, rule in spots if region in regions and holds(rule)}
 
 
 def main():
@@ -80,17 +100,19 @@ def main():
         expected.append((case_expected, {loc.address for loc in locations}))
         labels.append(f"{options or 'defaults'}: {len(locations)} locations")
 
+    fingerprint = module("Regions").logic_fingerprint()
+    earlier = [kept for kept in gen_logic_data.kept_versions() if kept[1] != fingerprint]
     with tempfile.TemporaryDirectory() as tmp:
         cases_path, out_path = os.path.join(tmp, "cases.json"), os.path.join(tmp, "out.json")
         with open(cases_path, "w") as f:
-            json.dump(cases, f)
+            # The same cases again for each earlier version, with its fingerprint.
+            json.dump(cases + [dict(case, fingerprint=mark) for _, mark, _, _ in earlier for case in cases], f)
         subprocess.run(["dotnet", "run", "--project", os.path.join(sotn_world.ROOT, "tools", "placement-check"), "--",
                         "logic", cases_path, out_path], check=True, capture_output=True)
         with open(out_path) as f:
             result = json.load(f)
 
     failures = 0
-    fingerprint = module("Regions").logic_fingerprint()
     if result["fingerprint"] != fingerprint:
         failures += 1
         print(f"mod/LogicData.g.cs is out of date (its fingerprint is {result['fingerprint']}, the world's is "
@@ -104,6 +126,23 @@ def main():
                 if bad <= 3:
                     print(f"  mismatch with {have}: AP only {sorted(want - reached)[:8]}, mod only {sorted(reached - want)[:8]}")
         print(f"{label}; {states} random states, {bad} mismatches")
+        failures += bad
+
+    start = module("Regions").START
+    for number, (version, mark, exits, spots) in enumerate(earlier, 1):
+        bad = changed = 0
+        then = result["reachable"][number * len(cases):(number + 1) * len(cases)]
+        for case, got, now in zip(cases, then, result["reachable"]):
+            for have, reached, reached_now in zip(case["states"], got, now):
+                want = reachable_then(start, exits, spots, case["options"], set(have))
+                changed += set(reached) != set(reached_now)
+                if set(reached) != want:
+                    bad += 1
+                    if bad <= 3:
+                        print(f"  mismatch with {have}: saved rules only {sorted(want - set(reached))[:8]}, "
+                              f"mod only {sorted(set(reached) - want)[:8]}")
+        print(f"{version}'s rules ({mark}): {len(cases)} option sets of {states} random states, {bad} mismatches "
+              f"({changed} states where they give something else than this version's)")
         failures += bad
     sys.exit(1 if failures else 0)
 

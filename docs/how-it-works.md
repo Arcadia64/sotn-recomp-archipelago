@@ -19,7 +19,8 @@ starting equipment and so on. Those go into the slot data, packed into one strin
 options sends only its options.
 
 The logic is written with Archipelago's Rule Builder. The mod has a copy of the rules for its map, also made when
-the mod is built, and the slot data has a short fingerprint of the rules so the mod can tell if its copy matches.
+the mod is built: this version's and the earlier ones'. The slot data has a short fingerprint of the rules, which
+tells the mod which of them the seed was made with.
 
 ## In game
 

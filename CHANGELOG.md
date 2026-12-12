@@ -5,6 +5,7 @@
 Test build. Made for SymphonyRecomp v1.2.0p. v1.1.2p still works. Needs Archipelago 0.6.7 or newer.
 
 - Logic fixes: the Entrance's attic above the mermans (Holy mail) needs flying, not the Gravity boots; the upper item in the Caverns' waterfall (Shiitake) needs the Leap stone or flying, or nothing with `tricks_in_logic`; the alcove in the Caverns' ice area (Onyx) doesn't take mid-air Gravity boots jumps; the Clock Tower past the bridge is in reach from the Castle Keep with the Gravity boots
+- Seeds made with 0.6.0 keep their map logic with this mod, which now has the rules of earlier versions too. For seeds made with this apworld, update the mod
 
 ## 0.6.0
 

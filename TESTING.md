@@ -75,6 +75,10 @@ ref\archipelago\.venv\Scripts\python.exe tools\gen_option_patches.py   # mod\Opt
 
 `verify_logic.py` and `verify_payload.py` below fail if either file is out of date.
 
+The mod also has the rules of the versions already released, so their seeds keep their map logic. They are saved in
+`tools/logic-versions`, and `gen_logic_data.py` writes what differs from the current rules into the mod. When releasing
+a version, save its rules: `gen_logic_data.py --keep <version>` (it writes nothing if an earlier version had the same).
+
 ## Checks that don't need the game
 
 From the project folder, with the Archipelago venv (they need the game built for the compile check). `verify_placement`

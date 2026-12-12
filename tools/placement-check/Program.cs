@@ -17,7 +17,8 @@ using SotnArchipelago;
 //            "unsupported": [[location, reason], ...], "librarian_item": bool, "skipped": bytes not placed}
 //
 // Usage: placement-check logic <cases.json> <out.json>     (tools/verify_logic.py)
-// cases.json: [{"options": {name: value, ...}, "states": [[item name, ...], ...]}, ...]
+// cases.json: [{"options": {name: value, ...}, "states": [[item name, ...], ...]}, ...]; a case can also have
+//             "fingerprint", for the rules of an earlier version of the world in place of this one's
 // out.json: {"fingerprint": the mod's logic fingerprint, "reachable": [[[location id, ...] per state] per case]}
 if (args.Length == 3 && args[0] == "logic")
 {
@@ -25,7 +26,10 @@ if (args.Length == 3 && args[0] == "logic")
     foreach (var testCase in JsonNode.Parse(File.ReadAllText(args[1]))!.AsArray())
     {
         var options = testCase!["options"]!.AsObject();
-        var rules = LogicData.For(name => options[name] is JsonValue v && v.TryGetValue<int>(out var i) ? i : 0);
+        int Option(string name) => options[name] is JsonValue v && v.TryGetValue<int>(out var i) ? i : 0;
+        var rules = testCase["fingerprint"] is JsonValue mark
+            ? LogicData.For(mark.GetValue<string>(), Option) ?? throw new Exception($"the mod has no rules with fingerprint {mark}")
+            : LogicData.For(Option);
         var perState = new JsonArray();
         foreach (var state in testCase["states"]!.AsArray())
         {
