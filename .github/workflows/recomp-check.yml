@@ -50,7 +50,7 @@ jobs:
         run: |
           gh release view $TAG --repo BlackLabelHQ/SymphonyRecomp --json tagName --jq '"Checking against " + .tagName'
           gh release download $TAG --repo BlackLabelHQ/SymphonyRecomp --pattern '*-windows-x64.zip' --dir "$RUNNER_TEMP/download"
-          unzip -q "$RUNNER_TEMP"/download/*.zip -d "$RUNNER_TEMP/recomp"
+          python -m zipfile -e "$RUNNER_TEMP"/download/*.zip "$RUNNER_TEMP/recomp"
           dll="$(find "$RUNNER_TEMP/recomp" -name sotn.dll | head -1)"
           echo "GAME=$(cygpath -w "$(dirname "$dll")")" >> "$GITHUB_ENV"
       - name: The mod compiles
