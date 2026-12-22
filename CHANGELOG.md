@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.6.2
+
+Test build. Made for SymphonyRecomp v1.2.0p. v1.1.2p still works. Needs Archipelago 0.6.7 or newer.
+
+- Loading an older save (after dying, for example) gives back your own items you had found since: relics, items from the floor and from enemysanity. A boss, wall or shop still has its item in that save
+- Checks made while the connection was down are sent when it's back, even if you died before saving
+- The mod uses about an eighth of the time per frame it did with its windows open, and much less with them closed
+- Names of items and locations are kept on your PC, in the cache Archipelago's own clients use, instead of downloaded on every connection
+- Slot data is half the size for a default seed: only the options the mod and PopTracker read
+- Logic fix: Corpseweed in the Long Library takes a jump (Leap stone, Gravity boots or flying)
+- `Anti-Chapel Tower 3 - Bottom Item` had two spaces in its name
+- The options for enemy drops, candle drops and shop stock say they aren't checks
+- Seeds made with 0.5 or later still work with this mod. For seeds made with this apworld, update the mod
+
 ## 0.6.1
 
 Test build. Made for SymphonyRecomp v1.2.0p. v1.1.2p still works. Needs Archipelago 0.6.7 or newer.
