@@ -79,63 +79,61 @@ static class CheckTracker
         int slot = ApClient.Slot;
         bool playedUnlinked = SaveLink.JustLinked;
         SaveLink.JustLinked = false;
-        var found = new List<long>();
-        foreach (var loc in LocationData.All)
+        var spots = Spots.Now;
+        bool enemies = EnemiesCount(m);
+        List<long>? found = null;
+        foreach (var (loc, relic) in spots.Open)
         {
-            if (!ApClient.IsMissing(loc.Id)) continue;
-            if (IsCollected(m, loc, slot)) found.Add(loc.Id);
+            if (loc.Kind == Detect.Enemy && !enemies) continue;
+            if (relic != 0 ? OwnsRelic(m, relic) : IsCollectedAsVanilla(m, loc)) (found ??= []).Add(loc.Id);
         }
+        HideSentItems(m, spots);
+        if (found == null) return;
+
         if (found.Contains(Dopp40Location) && ApClient.IsMissing(Dopp10Location) && !found.Contains(Dopp10Location))
             found.Add(Dopp10Location);
 
-        HideSentItems(m, slot);
-
-        if (found.Count > 0)
+        foreach (var id in found)
         {
-            foreach (var id in found)
-            {
-                var loc = LocationData.Get(id);
-                Log.Info($"checked: {loc?.Name ?? id.ToString()}");
-                if (ApClient.TryGetScout(id, out var spot) && spot.Player == slot && spot.Trap)
-                    Traps.Queue(spot.Item, null);
-                // Spots collected before this save was linked gave their vanilla item, so give the seed's.
-                // (Special spots and enemysanity are covered by OwedItems either way.)
-                if (playedUnlinked && loc != null && loc.Kind != Detect.Enemy && !SeedPlan.IsUnsupported(id)
-                    && ApClient.TryGetScout(id, out var scout) && scout.PlacedAsOwn(slot))
-                    ItemGiver.QueueDirect(scout.Item, loc.Name);
-            }
-            ApClient.SendChecks(found);
+            var loc = LocationData.Get(id);
+            Log.Info($"checked: {loc?.Name ?? id.ToString()}");
+            if (ApClient.TryGetScout(id, out var spot) && spot.Player == slot && spot.Trap)
+                Traps.Queue(spot.Item, null);
+            // Spots collected before this save was linked gave their vanilla item, so give the seed's.
+            // (Special spots and enemysanity are covered by OwedItems either way.)
+            if (playedUnlinked && loc != null && loc.Kind != Detect.Enemy && !SeedPlan.IsUnsupported(id)
+                && ApClient.TryGetScout(id, out var scout) && scout.PlacedAsOwn(slot))
+                ItemGiver.QueueDirect(scout.Item, loc.Name);
         }
+        ApClient.SendChecks(found);
     }
 
     // Another player's item (or our own trap) that has already been sent (picked up before a death or reload,
-    // or taken with !collect) is set as picked up in this save, so it doesn't appear again. Only floor items with
-    // an item-table slot, where that is one pickup flag. Our own items stay: the server doesn't send
-    // them back, so after a reload they have to be picked up again.
-    static void HideSentItems(IMemory m, int slot)
+    // or taken with !collect) is set as picked up in this save, so it doesn't appear again. Only floor items,
+    // where that is one pickup flag. Our own are given back too (LostItems).
+    static void HideSentItems(IMemory m, Spots spots)
     {
-        foreach (var loc in LocationData.All)
+        foreach (var loc in spots.Sent) SetPickedUp(m, loc);
+    }
+
+    public static void SetPickedUp(IMemory m, LocationInfo loc)
+    {
+        byte bit = (byte)(1 << loc.Place.PickupBit);
+        foreach (var flag in loc.Place.PickupFlags)
         {
-            if (loc.Kind != Detect.Loot || loc.Place.PickupFlags.Length == 0) continue;
-            if (!ApClient.IsChecked(loc.Id) || SeedPlan.IsUnsupported(loc.Id)) continue;
-            if (!ApClient.TryGetScout(loc.Id, out var scout) || scout.PlacedAsOwn(slot)) continue;
-            byte bit = (byte)(1 << loc.Place.PickupBit);
-            foreach (var flag in loc.Place.PickupFlags)
-                if ((m.ReadU8(flag) & bit) == 0) m.WriteU8(flag, (byte)(m.ReadU8(flag) | bit));
+            byte now = m.ReadU8(flag);
+            if ((now & bit) == 0) m.WriteU8(flag, (byte)(now | bit));
         }
     }
 
-    static bool IsCollected(IMemory m, LocationInfo loc, int slot)
-    {
-        // A spot holding one of our own relics spawns a relic, which sets no pickup bit; it counts
-        // once that relic is owned. Not for spots the mod couldn't change: those still hold the vanilla item.
-        if (loc.Kind == Detect.Loot && !SeedPlan.IsUnsupported(loc.Id) && ApClient.TryGetScout(loc.Id, out var scout)
-            && scout.Player == slot && scout.Item >= ItemData.FirstRelic && scout.Item <= ItemData.LastRelic)
-        {
-            return (m.ReadU8(RelicBase + (uint)(scout.Item - ItemData.FirstRelic)) & 1) != 0;
-        }
-        return IsCollectedAsVanilla(m, loc);
-    }
+    public static uint RelicAddr(long item) => RelicBase + (uint)(item - ItemData.FirstRelic);
+
+    public static bool OwnsRelic(IMemory m, uint addr) => (m.ReadU8(addr) & 1) != 0;
+
+    // Whether kills count: with enemysanity, and the Faerie scroll if the seed asks for it.
+    static bool EnemiesCount(IMemory m) =>
+        ApClient.OptionInt("enemysanity") != 0
+        && (ApClient.OptionInt("enemysanity_needs_faerie_scroll") == 0 || OwnsRelic(m, RelicBase + FaerieScrollRelic));
 
     // Whether the spot's own flag says it was collected, whatever item it held.
     public static bool IsCollectedAsVanilla(IMemory m, LocationInfo loc)
@@ -144,9 +142,8 @@ static class CheckTracker
         {
             // One of our relics: sold as that relic, so bought once it's owned. An item: sold as a normal
             // shop entry, and ApLook records the purchase. Neither (not placed): visiting him counts.
-            if (ApClient.TryGetScout(loc.Id, out var s) && s.Player == ApClient.Slot
-                && s.Item >= ItemData.FirstRelic && s.Item <= ItemData.LastRelic)
-                return (m.ReadU8(RelicBase + (uint)(s.Item - ItemData.FirstRelic)) & 1) != 0;
+            if (ApClient.TryGetScout(loc.Id, out var s) && s.Player == ApClient.Slot && ItemData.IsRelic(s.Item))
+                return OwnsRelic(m, RelicAddr(s.Item));
             if (SeedPlan.LibrarianSellsItem) return ApLook.LibrarianBought(m);
             return m.ReadU8(Game.StageIdAddr) == LibraryStage && m.ReadU16(RoomFingerprintAddr) == LibrarianRoom;
         }
@@ -162,9 +159,7 @@ static class CheckTracker
             case Detect.KillTime:
                 return m.ReadU32(loc.Addresses[0]) != 0;
             case Detect.Enemy:
-                if (ApClient.OptionInt("enemysanity") == 0) return false;
-                if (ApClient.OptionInt("enemysanity_needs_faerie_scroll") != 0 && (m.ReadU8(RelicBase + FaerieScrollRelic) & 1) == 0) return false;
-                return (m.ReadU8(loc.Addresses[0]) & (1 << loc.Bit)) != 0;
+                return (m.ReadU8(loc.Addresses[0]) & (1 << loc.Bit)) != 0 && EnemiesCount(m);
             default:
                 return false;
         }

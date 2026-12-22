@@ -1,5 +1,6 @@
 #nullable enable
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 
@@ -30,6 +31,8 @@ public sealed class MessagesPanel : IPanel
     string _input = "";
     bool _refocus;
     int _seenVersion = -1;
+    string _hintsTab = "Hints###hints";
+    (int Version, int Connection) _hintsTabFor = (-1, -1);
     bool _hintsOnlyMine = true, _hintsHideFound;
 
     public MessagesPanel()
@@ -60,8 +63,14 @@ public sealed class MessagesPanel : IPanel
                 DrawMessages();
                 ImGui.EndTabItem();
             }
-            int hints = Messages.Hints.Count(h => !h.Found && Involves(h));
-            if (ImGui.BeginTabItem(hints > 0 ? $"Hints ({hints})###hints" : "Hints###hints"))
+            var hintsFor = (Messages.Version, ApClient.ConnectionId);
+            if (hintsFor != _hintsTabFor)
+            {
+                _hintsTabFor = hintsFor;
+                int hints = Messages.Hints.Count(h => !h.Found && Involves(h));
+                _hintsTab = hints > 0 ? $"Hints ({hints})###hints" : "Hints###hints";
+            }
+            if (ImGui.BeginTabItem(_hintsTab))
             {
                 DrawHints();
                 ImGui.EndTabItem();
@@ -95,13 +104,7 @@ public sealed class MessagesPanel : IPanel
         if (ImGui.BeginChild("##log", new Vector2(0, -inputHeight), ChildBorder))
         {
             bool atBottom = ImGui.GetScrollY() >= ImGui.GetScrollMaxY() - 2;
-            foreach (var message in Messages.Snapshot())
-            {
-                if (!Shown(message.Kind)) continue;
-                ImGui.TextDisabled(message.Time.ToString("HH:mm"));
-                ImGui.SameLine();
-                RichText(message.Parts);
-            }
+            DrawLines();
             // Stay at the bottom as messages come in, unless scrolled up to read.
             if (Messages.Version != _seenVersion)
             {
@@ -140,53 +143,96 @@ public sealed class MessagesPanel : IPanel
         }
     }
 
-    // Coloured parts, wrapped at word boundaries to the window's width.
-    static void RichText(Messages.Part[] parts)
+    // The messages as lines of coloured text, wrapped at word boundaries to the window's width. Worked out again
+    // when a message comes in, or the width, font or filters change; only the lines in view are drawn.
+    readonly record struct Run(float X, string Text, uint Colour);   // colour 0 = the normal text colour
+    const uint TimeColour = 1;                                       // the disabled text colour
+    readonly List<Run[]> _lines = [];
+    (int Version, float Width, float Font, int Filters) _linesFor = (-1, 0, 0, 0);
+
+    void DrawLines()
     {
-        float right = ImGui.GetCursorPosX() + ImGui.GetContentRegionAvail().X;
-        float start = ImGui.GetCursorPosX();
-        float x = start;
-        bool lineStarted = false;
-        uint normal = ImGui.GetColorU32(ImGuiCol.Text);
-        foreach (var part in parts)
+        float width = ImGui.GetContentRegionAvail().X;
+        int filters = 0;
+        for (int i = 0; i < _show.Length; i++) if (_show[i]) filters |= 1 << i;
+        var key = (Messages.Version, width, ImGui.GetFontSize(), filters);
+        if (key != _linesFor)
         {
-            var lines = part.Text.Split('\n');
-            for (int l = 0; l < lines.Length; l++)
+            _linesFor = key;
+            _lines.Clear();
+            foreach (var message in Messages.Snapshot())
+                if (Shown(message.Kind)) Wrap(message, width);
+        }
+        if (_lines.Count == 0) return;
+
+        float height = ImGui.GetTextLineHeightWithSpacing();
+        var origin = ImGui.GetCursorScreenPos();
+        float top = ImGui.GetWindowPos().Y;
+        int first = Math.Max(0, (int)((top - origin.Y) / height));
+        int last = Math.Min(_lines.Count - 1, (int)((top + ImGui.GetWindowHeight() - origin.Y) / height));
+        uint normal = ImGui.GetColorU32(ImGuiCol.Text), time = ImGui.GetColorU32(ImGuiCol.TextDisabled);
+        var draw = ImGui.GetWindowDrawList();
+        for (int i = first; i <= last; i++)
+            foreach (var run in _lines[i])
+                draw.AddText(origin + new Vector2(run.X, i * height),
+                    run.Colour switch { 0 => normal, TimeColour => time, _ => run.Colour }, run.Text);
+        ImGui.Dummy(new Vector2(width, _lines.Count * height - ImGui.GetStyle().ItemSpacing.Y));
+    }
+
+    void Wrap(Messages.Message message, float right)
+    {
+        string clock = message.Time.ToString("HH:mm");
+        float start = ImGui.CalcTextSize(clock).X + ImGui.GetStyle().ItemSpacing.X;
+        var line = new List<Run> { new(0, clock, TimeColour) };
+        float x = start;
+        bool started = false;
+        foreach (var part in message.Parts)
+        {
+            var texts = part.Text.Split('\n');
+            for (int l = 0; l < texts.Length; l++)
             {
-                if (l > 0) { NewLine(); }
-                foreach (var word in Words(lines[l]))
+                if (l > 0) NewLine();
+                string run = "";
+                float runAt = x;
+                foreach (var word in Words(texts[l]))
                 {
-                    float w = ImGui.CalcTextSize(word).X;
                     string text = word;
-                    if (lineStarted && x + w > right)
+                    float w = ImGui.CalcTextSize(word).X;
+                    if (started && x + w > right)
                     {
+                        Flush();
                         NewLine();
+                        runAt = x;
                         text = word.TrimStart();
                         if (text.Length == 0) continue;
                         w = ImGui.CalcTextSize(text).X;
                     }
-                    if (lineStarted) ImGui.SameLine(0, 0);
-                    else ImGui.SetCursorPosX(x);
-                    ImGui.PushStyleColor(ImGuiCol.Text, part.Colour == 0 ? normal : part.Colour);
-                    ImGui.TextUnformatted(text);
-                    ImGui.PopStyleColor();
+                    run += text;
                     x += w;
-                    lineStarted = true;
+                    started = true;
+                }
+                Flush();
+
+                void Flush()
+                {
+                    if (run.Length > 0) line.Add(new(runAt, run, part.Colour));
+                    run = "";
                 }
             }
         }
-        if (!lineStarted) ImGui.NewLine();
+        _lines.Add([.. line]);
 
         void NewLine()
         {
-            if (!lineStarted) ImGui.NewLine();
-            lineStarted = false;
+            _lines.Add([.. line]);
+            line.Clear();
             x = start;
+            started = false;
         }
     }
 
     // Words with their following spaces, so wrapping keeps the spacing.
-    static System.Collections.Generic.IEnumerable<string> Words(string text)
+    static IEnumerable<string> Words(string text)
     {
         int i = 0;
         while (i < text.Length)

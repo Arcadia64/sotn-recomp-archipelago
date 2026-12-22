@@ -1,4 +1,5 @@
 #nullable enable
+using System;
 using RecompOne.Runtime.Memory;
 using Sotn;
 
@@ -39,53 +40,45 @@ static class OwedItems
     const long Dopp40Location = 397;
     const long Dopp10Location = 388;
 
-    public readonly record struct Owed(long Item, string Why, uint FlagAddr, byte Mask);
+    // A bit in the save: this item has been given.
+    public readonly record struct Bit(uint Addr, byte Mask)
+    {
+        public bool IsSet(IMemory m) => (m.ReadU8(Addr) & Mask) != 0;
+        public void Set(IMemory m) => m.WriteU8(Addr, (byte)(m.ReadU8(Addr) | Mask));
+    }
+
+    public readonly record struct Owed(LocationInfo Loc, long Item, Bit Given);
 
     // The next own item the save is owed, or null.
     public static Owed? Next(IMemory m)
     {
-        int slot = ApClient.Slot;
-        for (int i = 0; i < SpecialSpots.Length; i++)
+        foreach (var owed in Spots.Now.Owed)
         {
-            long id = SpecialSpots[i];
-            var loc = LocationData.Get(id);
-            if (loc == null || !OwnItem(id, slot, out long item)) continue;
-
-            bool owed = id == Dopp10Location
-                ? IsKilled(m, LocationData.Get(Dopp40Location)) && !IsKilled(m, loc)
-                : SeedPlan.IsUnsupported(id) && CheckTracker.IsCollectedAsVanilla(m, loc);
-            if (!owed) continue;
-
-            uint addr = Progress.CastleFlagsAddr + (uint)(SpecialGivenBase + i / 8);
-            byte mask = (byte)(1 << (i % 8));
-            if ((m.ReadU8(addr) & mask) == 0) return new Owed(item, loc.Name, addr, mask);
-        }
-
-        if (ApClient.OptionInt("enemysanity") == 0) return null;
-        foreach (var loc in LocationData.All)
-        {
-            if (loc.Kind != Detect.Enemy || !OwnItem(loc.Id, slot, out long item)) continue;
-            if (!CheckTracker.IsCollectedAsVanilla(m, loc)) continue;
-
-            // Bestiary bit for this enemy: Addresses[0] is CF[0x190 + id / 8], Bit is id % 8.
-            int bestiaryByte = (int)(loc.Addresses[0] - (Progress.CastleFlagsAddr + 0x190));
-            int flag = bestiaryByte == 0 ? EnemyGivenLow : EnemyGivenBase + bestiaryByte;
-            uint addr = Progress.CastleFlagsAddr + (uint)flag;
-            byte mask = (byte)(1 << loc.Bit);
-            if ((m.ReadU8(addr) & mask) == 0) return new Owed(item, loc.Name, addr, mask);
+            if (owed.Given.IsSet(m)) continue;
+            if (owed.Loc.Id == Dopp10Location
+                ? IsKilled(m, LocationData.Get(Dopp40Location)) && !IsKilled(m, owed.Loc)
+                : CheckTracker.IsCollectedAsVanilla(m, owed.Loc)) return owed;
         }
         return null;
     }
 
-    public static void MarkGiven(IMemory m, Owed owed) => m.WriteU8(owed.FlagAddr, (byte)(m.ReadU8(owed.FlagAddr) | owed.Mask));
-
-    static bool OwnItem(long location, int slot, out long item)
+    // The bit for a location whose own item the game doesn't hand out itself, or null if it does.
+    public static Bit? GivenBit(LocationInfo loc)
     {
-        item = 0;
-        if (!ApClient.TryGetScout(location, out var scout) || !scout.PlacedAsOwn(slot)) return false;
-        item = scout.Item;
-        return true;
+        if (loc.Kind == Detect.Enemy)
+        {
+            // Bestiary bit for this enemy: Addresses[0] is CF[0x190 + id / 8], Bit is id % 8.
+            int bestiaryByte = (int)(loc.Addresses[0] - (Progress.CastleFlagsAddr + 0x190));
+            int flag = bestiaryByte == 0 ? EnemyGivenLow : EnemyGivenBase + bestiaryByte;
+            return new Bit(Progress.CastleFlagsAddr + (uint)flag, (byte)(1 << loc.Bit));
+        }
+        int i = Array.IndexOf(SpecialSpots, loc.Id);
+        if (i < 0 || loc.Id != Dopp10Location && !SeedPlan.IsUnsupported(loc.Id)) return null;
+        return new Bit(Progress.CastleFlagsAddr + (uint)(SpecialGivenBase + i / 8), (byte)(1 << (i % 8)));
     }
+
+    // Given only when its boss was skipped: otherwise the boss drops it.
+    public static bool IsSkippedBoss(LocationInfo loc) => loc.Id == Dopp10Location;
 
     static bool IsKilled(IMemory m, LocationInfo? loc) =>
         loc != null && loc.Kind == Detect.KillTime && m.ReadU32(loc.Addresses[0]) != 0;

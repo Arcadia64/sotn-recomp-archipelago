@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Runs the mod's own code on the recomp's memory, without the game (tools/verify_play.py). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <GameBin>$(MSBuildThisFileDirectory)../../ref/SymphonyRecomp/bin/Debug/net10.0</GameBin>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+    <Compile Include="../../mod/**/*.cs" />
+    <Reference Include="$(GameBin)/sotn.dll" />
+    <Reference Include="$(GameBin)/RecompOne.Runtime.dll" />
+    <Reference Include="$(GameBin)/ImGui.NET.dll" Condition="Exists('$(GameBin)/ImGui.NET.dll')" />
+    <Reference Include="$(GameBin)/Twizzle.ImGui-Bundle.NET.dll" Condition="Exists('$(GameBin)/Twizzle.ImGui-Bundle.NET.dll')" />
+    <Reference Include="$(GameBin)/RecompOne.UI.dll" Condition="Exists('$(GameBin)/RecompOne.UI.dll')" />
+    <Reference Include="$(GameBin)/Hexa.NET.ImGui.dll" Condition="Exists('$(GameBin)/Hexa.NET.ImGui.dll')" />
+    <Reference Include="$(GameBin)/HexaGen.Runtime.dll" Condition="Exists('$(GameBin)/HexaGen.Runtime.dll')" />
+  </ItemGroup>
+</Project>

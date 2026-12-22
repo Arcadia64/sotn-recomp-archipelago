@@ -94,7 +94,16 @@ ref\archipelago\.venv\Scripts\python.exe tools\fuzz_options.py                  
 ref\archipelago\.venv\Scripts\python.exe tools\verify_balancing.py [seed]        # game data built after progression balancing
 ref\archipelago\.venv\Scripts\python.exe tools\verify_goal.py                    # what each goal puts in the seed, and what it takes
 ref\archipelago\.venv\Scripts\python.exe tools\verify_traps.py                   # traps in the pool, and own traps on every kind of spot
+ref\archipelago\.venv\Scripts\python.exe tools\verify_play.py                    # the mod's code in play: lost items, offline checks, names
 py -3.12 tools\check_hooks.py [--game <folder>]                                   # every hook names a real function
+```
+
+The world's unit tests are in `apworld/sotn_recomp/test`, in Archipelago's format. They run from source: copy
+`apworld/sotn_recomp` to `worlds/sotn_recomp` in an Archipelago checkout, then from that checkout:
+
+```powershell
+python -m unittest discover -s worlds/sotn_recomp/test -t .
+python -m unittest discover -s test/general -t .            # Archipelago's own, for every world installed
 ```
 
 The compile and hook checks also run on GitHub against the recomp's latest release, once a day and on pushes that touch

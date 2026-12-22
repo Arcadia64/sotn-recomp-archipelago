@@ -68,6 +68,7 @@ static partial class ItemData
 {
     public const long FirstRelic = 300;
     public const long LastRelic = 329;
+    public static bool IsRelic(long item) => item is >= FirstRelic and <= LastRelic;
     public const long HeartVessel = 412;
     public const long LifeVessel = 423;
     public const long SecretBoots = 257;

@@ -89,8 +89,8 @@ things along the way:
 ## What the mod changes
 
 The mod only connects to the Archipelago server you enter. It keeps your last 10 seeds in `archipelago-seeds` in
-the game folder, stores its settings with the recomp's own, and uses a few unused bytes in your save
-(which seed it belongs to and how many items you've received). It also turns off the recomp's built-in
+the game folder and the names of items and locations in Archipelago's cache folder, stores its settings with the
+recomp's own, and uses a few unused bytes in your save (which seed it belongs to and how many items you've received). It also turns off the recomp's built-in
 randomizer while you're playing an AP seed. More detail in [how it works](docs/how-it-works.md).
 
 ## Troubleshooting

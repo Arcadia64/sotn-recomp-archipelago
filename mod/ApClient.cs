@@ -40,16 +40,19 @@ public static class ApClient
     static int _slot = -1;
     static int _team = -1;
     static JsonObject? _slotData;
+    static volatile Dictionary<string, int> _options = [];   // the options in slot data; replaced, never changed
     static readonly Dictionary<int, (string Name, string Alias, string Game)> _players = [];
     static readonly Dictionary<string, Dictionary<long, string>> _itemNames = [];
     static readonly Dictionary<string, Dictionary<long, string>> _locationNames = [];
+    static readonly Dictionary<string, string> _namesVersion = [];   // the data package checksum they came from
     static readonly HashSet<long> _checked = [];
     static readonly HashSet<long> _missing = [];
     static readonly Dictionary<long, NetworkItem> _scouts = [];
-    static readonly List<NetworkItem> _received = [];
+    static NetworkItem[] _received = [];   // replaced, never changed
     static readonly HashSet<string> _tags = [];
 
     static int _connectionId;
+    static volatile int _revision;
 
     // The seed and slot the scouts (and the goal) belong to: a reconnect to the same one keeps them, so the
     // seed's placement stays in use while the server answers the scouts again.
@@ -86,12 +89,17 @@ public static class ApClient
     // Changes on every successful connect, so per-seed state can tell it's stale.
     public static int ConnectionId { get { lock (_gate) return _connectionId; } }
 
+    // Changes whenever anything here that isn't the connection's state does (locations, items, scouts, names), so
+    // what's worked out from it is only worked out again then.
+    public static int Revision => _revision;
+
     public static bool ScoutsComplete
     {
         get { lock (_gate) return _slot >= 0 && _scouts.Count > 0 && _scouts.Count >= _checked.Count + _missing.Count; }
     }
 
-    public static NetworkItem[] Received { get { lock (_gate) return _received.ToArray(); } }
+    // Not to be written to.
+    public static NetworkItem[] Received { get { lock (_gate) return _received; } }
 
     // ---- the seed cache (SeedCache) ----
 
@@ -149,7 +157,7 @@ public static class ApClient
                 _slot = seed["slot"]!.GetValue<int>();
                 _team = seed["team"]!.GetValue<int>();
                 _slotName = seed["slot_name"]!.GetValue<string>();
-                _slotData = seed["slot_data"]!.AsObject().DeepClone().AsObject();
+                SetSlotData(seed["slot_data"]!.AsObject().DeepClone().AsObject());
                 _players.Clear();
                 foreach (var row in seed["players"]!.AsArray())
                     _players[row![0]!.GetValue<int>()] = (row[1]!.GetValue<string>(), row[2]!.GetValue<string>(), row[3]!.GetValue<string>());
@@ -164,13 +172,13 @@ public static class ApClient
                 foreach (var id in Ids(seed["missing"])) _missing.Add(id);
                 _scouts.Clear();
                 foreach (var row in seed["scouts"]!.AsArray()) { var i = Item(row!); _scouts[i.Location] = i; }
-                _received.Clear();
-                foreach (var row in seed["received"]!.AsArray()) _received.Add(Item(row!));
+                _received = seed["received"]!.AsArray().Select(row => Item(row!)).ToArray();
                 _goalReached = seed["goal"]?.GetValue<bool>() ?? false;
                 _trapsHandled = seed["traps"]?.GetValue<int>() ?? 0;
                 Messages.SetHints(seed["hints"]);
                 _scoutsFor = Identity(_seedName, _slot);
                 _connectionId++;
+                _revision++;
                 _offline = true;
                 _status = $"Offline as {_slotName}. Connect to sync.";
             }
@@ -266,15 +274,16 @@ public static class ApClient
             if (keepOfflineSeed && _offline) return;
             _offline = false;
             _slot = -1;
-            _slotData = null;
+            SetSlotData(null);
             _checked.Clear();
             _missing.Clear();
             _scouts.Clear();
             _scoutsFor = "";
             _goalReached = false;
             _trapsHandled = 0;
-            _received.Clear();
+            _received = [];
             _tags.Clear();
+            _revision++;
         }
         SetState(ConnectionState.Disconnected, "Not connected");
     }
@@ -382,8 +391,25 @@ public static class ApClient
         lock (_gate) _seedName = p["seed_name"]?.GetValue<string>() ?? "";
         Log.Info($"room info: seed {SeedName}, games: {string.Join(", ", games)}");
 
-        // Names for every game in the room, so messages can say what was sent and to whom.
-        var connect = new JsonObject
+        // Names for every game in the room, so messages can say what was sent and to whom: from this PC when it
+        // has the room's version of them, or else from the server, a game at a time (as Archipelago's clients do).
+        var packets = new List<JsonObject>();
+        foreach (var game in games)
+        {
+            string version = p["datapackage_checksums"]?[game]?.GetValue<string>() ?? "";
+            if (version.Length > 0)
+            {
+                lock (_gate) if (_namesVersion.GetValueOrDefault(game) == version) continue;
+                if (DataPackages.Read(game, version) is { } data)
+                {
+                    UseNames(game, data);
+                    continue;
+                }
+            }
+            packets.Add(new JsonObject { ["cmd"] = "GetDataPackage", ["games"] = new JsonArray(JsonValue.Create(game)!) });
+        }
+
+        packets.Add(new JsonObject
         {
             ["cmd"] = "Connect",
             ["password"] = _password,
@@ -394,28 +420,34 @@ public static class ApClient
             ["items_handling"] = ItemsHandling,
             ["tags"] = new JsonArray(),
             ["slot_data"] = true,
-        };
-        var request = new JsonObject
-        {
-            ["cmd"] = "GetDataPackage",
-            ["games"] = new JsonArray(games.Select(g => (JsonNode)JsonValue.Create(g)!).ToArray()),
-        };
-        Send(request, connect);
+        });
+        Send(packets.ToArray());
     }
 
     static void OnDataPackage(JsonObject p)
     {
         var games = p["data"]?["games"]?.AsObject();
         if (games == null) return;
+        foreach (var (game, node) in games)
+        {
+            if (node is not JsonObject data) continue;
+            UseNames(game, data);
+            DataPackages.Write(game, data);
+            Log.Info($"names received for {game}");
+        }
+    }
+
+    static void UseNames(string game, JsonObject data)
+    {
+        var items = Invert(data["item_name_to_id"]?.AsObject());
+        var locations = Invert(data["location_name_to_id"]?.AsObject());
         lock (_gate)
         {
-            foreach (var (game, data) in games)
-            {
-                _itemNames[game] = Invert(data?["item_name_to_id"]?.AsObject());
-                _locationNames[game] = Invert(data?["location_name_to_id"]?.AsObject());
-            }
+            _itemNames[game] = items;
+            _locationNames[game] = locations;
+            _namesVersion[game] = data["checksum"]?.GetValue<string>() ?? "";
+            _revision++;
         }
-        Log.Info($"names received for {games.Count} game(s)");
     }
 
     static Dictionary<long, string> Invert(JsonObject? nameToId)
@@ -430,6 +462,7 @@ public static class ApClient
     static void OnConnected(JsonObject p)
     {
         List<long> all;
+        long[] unsent;
         bool sendGoal;
         lock (_gate)
         {
@@ -442,18 +475,21 @@ public static class ApClient
                 _scoutsFor = "";
                 _goalReached = false;
                 _trapsHandled = 0;
+                _checked.Clear();
             }
+            unsent = _checked.ToArray();
             sendGoal = _goalReached;
             if (sendGoal) _goalSentOn = _connectionId;
             _slot = slot;
             _team = p["team"]!.GetValue<int>();
-            _slotData = p["slot_data"]?.AsObject();
+            SetSlotData(p["slot_data"]?.AsObject());
             ReadPlayers(p);
             _checked.Clear();
             _missing.Clear();
             foreach (var id in Ids(p["checked_locations"])) _checked.Add(id);
             foreach (var id in Ids(p["missing_locations"])) _missing.Add(id);
             all = _checked.Concat(_missing).ToList();
+            _revision++;
         }
 
         CheckTracker.Reset();
@@ -468,6 +504,9 @@ public static class ApClient
             ["locations"] = new JsonArray(all.Select(id => (JsonNode)JsonValue.Create(id)!).ToArray()),
             ["create_as_hint"] = 0,
         });
+
+        // Checked while the connection was down.
+        SendChecks(unsent);
 
         if (OptionInt("death_link") > 0) SetTag("DeathLink", true);
 
@@ -526,9 +565,10 @@ public static class ApClient
         bool resync = false;
         lock (_gate)
         {
-            if (index == 0) _received.Clear();
-            if (index == _received.Count) _received.AddRange(items);
+            if (index == 0) _received = [.. items];
+            else if (index == _received.Length) _received = [.. _received, .. items];
             else resync = true;
+            _revision++;
         }
 
         if (resync)
@@ -553,6 +593,7 @@ public static class ApClient
                 count++;
             }
             _scoutsFor = Identity(_seedName, _slot);
+            _revision++;
         }
         Log.Info($"scouted {count} location(s)");
     }
@@ -561,12 +602,18 @@ public static class ApClient
     {
         lock (_gate)
         {
+            bool changed = false;
             foreach (var id in Ids(p["checked_locations"]))
             {
-                _checked.Add(id);
+                changed |= _checked.Add(id);
                 _missing.Remove(id);
             }
-            if (p.ContainsKey("players")) ReadPlayers(p);
+            if (p.ContainsKey("players"))
+            {
+                ReadPlayers(p);
+                changed = true;
+            }
+            if (changed) _revision++;
         }
     }
 
@@ -624,11 +671,12 @@ public static class ApClient
         lock (_gate)
         {
             foreach (var id in locations)
-                if (_checked.Add(id))
+                if (_missing.Remove(id))
                 {
-                    _missing.Remove(id);
+                    _checked.Add(id);
                     list.Add(id);
                 }
+            if (list.Count > 0) _revision++;
         }
         if (list.Count == 0) return;
         Send(new JsonObject
@@ -782,7 +830,6 @@ public static class ApClient
 
     // ---- helpers ----
 
-    // Option values in slot_data are numbers; read them without throwing on odd types.
     // Option names of seeds generated before they were renamed (AP world 0.2.x).
     static readonly Dictionary<string, string> OldOptionNames = new()
     {
@@ -796,15 +843,24 @@ public static class ApClient
 
     public static int OptionInt(string name, int fallback = 0)
     {
-        var data = SlotData;
-        var node = data?[name] ?? (OldOptionNames.TryGetValue(name, out var old) ? data?[old] : null);
-        if (node is JsonValue v)
+        var options = _options;
+        return options.TryGetValue(name, out int value)
+               || OldOptionNames.TryGetValue(name, out var old) && options.TryGetValue(old, out value) ? value : fallback;
+    }
+
+    // Under _gate. Option values in slot data are numbers; read them without throwing on odd types.
+    static void SetSlotData(JsonObject? data)
+    {
+        var options = new Dictionary<string, int>();
+        foreach (var (name, node) in data ?? [])
         {
-            if (v.TryGetValue<int>(out var i)) return i;
-            if (v.TryGetValue<bool>(out var b)) return b ? 1 : 0;
-            if (v.TryGetValue<double>(out var d)) return (int)d;
+            if (node is not JsonValue v) continue;
+            if (v.TryGetValue<int>(out var i)) options[name] = i;
+            else if (v.TryGetValue<bool>(out var b)) options[name] = b ? 1 : 0;
+            else if (v.TryGetValue<double>(out var d)) options[name] = (int)d;
         }
-        return fallback;
+        _slotData = data;
+        _options = options;
     }
 
     static IEnumerable<long> Ids(JsonNode? node) =>

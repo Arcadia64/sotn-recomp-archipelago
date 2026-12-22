@@ -3,12 +3,13 @@ using Sotn;
 
 namespace SotnArchipelago;
 
-// Logs every change to the flags that location checks are built from, so we can
+// Logs the changes to the flags that location checks are built from, so we can
 // confirm what each pickup, boss and relic actually changes before sending checks.
 static class GameWatch
 {
-    // Beyond this many changes in one frame, assume a save load or reset and log one summary line.
+    // Beyond this many changes at once, assume a save load or reset and log one summary line.
     const int BulkThreshold = 32;
+    const int Interval = 10; // frames between looks at the flags (CheckTracker's)
 
     static readonly byte[] _castleFlags = new byte[Progress.CastleFlagCount];
     static readonly uint[] _timeAttack = new uint[Progress.TimeAttackCount];
@@ -40,6 +41,8 @@ static class GameWatch
             _stage = stage;
         }
 
+        if (frame % Interval != 0) return;
+
         // Only diff during play. Outside play (title, file select, loading a save) keep the
         // snapshot current without logging, so a save load doesn't flood the log.
         bool diff = Enabled && _baselined && state == GameState.Play;
@@ -70,7 +73,7 @@ static class GameWatch
         }
 
         if (_changesThisFrame > BulkThreshold)
-            Log.Info($"frame {frame}: {_changesThisFrame} changes in one frame (probably a load), rest not shown");
+            Log.Info($"frame {frame}: {_changesThisFrame} changes at once (probably a load), rest not shown");
 
         _baselined = true;
     }

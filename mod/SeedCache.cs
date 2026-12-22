@@ -18,9 +18,9 @@ static class SeedCache
     const int CheckEveryFrames = 60 * 5;
     const int SeedsKept = 10;   // the most recently played; older ones are deleted
 
-    static (int Connection, int Checked, int Received, int Scouts, bool Goal, int Hints, int Traps) _saved = (-1, -1, -1, -1, false, -1, -1);
+    static (int Seed, bool Goal, int Hints, int Traps) _saved = (-1, false, -1, -1);
 
-    static int _goalLookedOn = -1;
+    static int _lookedOn = -1;
 
     static string Folder => Path.Combine(AppContext.BaseDirectory, "archipelago-seeds");
     static string FileFor(uint id) => Path.Combine(Folder, $"{id:X8}.json");
@@ -31,14 +31,14 @@ static class SeedCache
         if (frame % CheckEveryFrames != 0 || !ApClient.HasSeed || !ApClient.ScoutsComplete) return;
         string path = FileFor(SaveLink.ExpectedHash());
         // Dracula beaten while offline, and this connection came straight to the seed (no save loaded from
-        // the cache yet): the file still has it; the server is told before the file is rewritten.
-        if (_goalLookedOn != ApClient.ConnectionId)
+        // the cache yet): the file still has it; the server is told before the file is rewritten. Not its checks:
+        // those are in the save, and the same seed may be hosted again from the start.
+        if (_lookedOn != ApClient.ConnectionId)
         {
-            _goalLookedOn = ApClient.ConnectionId;
-            if (!ApClient.GoalReached && CachedGoal(path)) ApClient.ReachGoal();
-            ApClient.TrapsHandled = Math.Max(ApClient.TrapsHandled, CachedTraps(path));
+            _lookedOn = ApClient.ConnectionId;
+            UseCached(path);
         }
-        var now = (ApClient.ConnectionId, ApClient.CheckedCount, ApClient.Received.Length, ApClient.ScoutCount, ApClient.GoalReached, HintState(), ApClient.TrapsHandled);
+        var now = State();
         if (now == _saved) return;
         var seed = ApClient.ExportSeed();
         if (seed == null) return;
@@ -77,39 +77,28 @@ static class SeedCache
 
     public static bool Has(uint id) => id != 0 && File.Exists(FileFor(id));
 
-    // Changes when a hint is added or found (the hint list only grows; found hints change their status).
-    static int HintState()
+    // What the file holds, as far as it changes.
+    static (int, bool, int, int) State()
     {
-        var hints = Messages.Hints;
-        return hints.Length * 1000 + hints.Count(h => h.Found);
+        var hints = Messages.Hints; // the list only grows; found hints change their status
+        return (ApClient.Revision, ApClient.GoalReached, hints.Length * 1000 + hints.Count(h => h.Found), ApClient.TrapsHandled);
     }
 
     // This connection's seed has been looked up in its file (that file's goal and traps are in ApClient).
-    public static bool Looked => _goalLookedOn == ApClient.ConnectionId;
+    public static bool Looked => _lookedOn == ApClient.ConnectionId;
 
-    static int CachedTraps(string path)
+    static void UseCached(string path)
     {
         try
         {
-            return File.Exists(path) && JsonNode.Parse(File.ReadAllText(path)) is JsonObject seed
-                && seed["traps"] is JsonValue traps && traps.TryGetValue(out int count) ? count : 0;
+            if (!File.Exists(path) || JsonNode.Parse(File.ReadAllText(path)) is not JsonObject seed) return;
+            if (seed["traps"] is JsonValue traps && traps.TryGetValue(out int count))
+                ApClient.TrapsHandled = Math.Max(ApClient.TrapsHandled, count);
+            if (seed["goal"] is JsonValue goal && goal.TryGetValue(out bool reached) && reached) ApClient.ReachGoal();
         }
         catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
         {
-            return 0;
-        }
-    }
-
-    static bool CachedGoal(string path)
-    {
-        try
-        {
-            return File.Exists(path) && JsonNode.Parse(File.ReadAllText(path)) is JsonObject seed
-                && seed["goal"] is JsonValue goal && goal.TryGetValue(out bool reached) && reached;
-        }
-        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
-        {
-            return false;
+            Log.Error($"couldn't read the cached seed: {ex.Message}");
         }
     }
 
@@ -157,7 +146,7 @@ static class SeedCache
             if (seed == null || seed["version"]?.GetValue<int>() != 1) return false;
             if (!ApClient.ImportSeed(seed)) return false;
             File.SetLastWriteTimeUtc(FileFor(id), DateTime.UtcNow); // played now: kept by Prune
-            _saved = (ApClient.ConnectionId, ApClient.CheckedCount, ApClient.Received.Length, ApClient.ScoutCount, ApClient.GoalReached, HintState(), ApClient.TrapsHandled);
+            _saved = State();
             Log.Info($"playing offline with seed {ApClient.SeedName}, slot {ApClient.Slot} ({ApClient.SlotName}) from this PC");
             return true;
         }

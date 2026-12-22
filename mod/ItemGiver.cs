@@ -5,12 +5,14 @@ using Sotn;
 
 namespace SotnArchipelago;
 
-// Gives Alucard the items the server sends, and own items the game can't hand out (OwedItems).
+// Gives Alucard the items the server sends, own items the game can't hand out (OwedItems) and own items the save
+// lost (LostItems).
 // Only while it's safe (normal play, not paused, alive), one item at a time so each gets its
 // own message. The count of server items already given is saved with the game (SaveLink), so
 // loading an older save gives back anything received after it.
 static class ItemGiver
 {
+    const int CheckInterval = 10; // frames between looks for something to give
     const int GrantInterval = 20; // frames between items
     const int BurstSize = 25;     // this many waiting at once (a release, an older save) get one message between them
 
@@ -48,20 +50,33 @@ static class ItemGiver
 
     public static void Tick(IMemory m, long frame)
     {
+        if (frame % CheckInterval != 0) return;
         if (!ApClient.HasSeed) return; // offline: the items received so far, from the seed cache
         if (frame - _lastGrantFrame < GrantInterval) return;
         if (_direct.Count > 0 && ApClient.SeedIdentity != _directFor) _direct.Clear(); // another seed now
 
         var received = ApClient.Received;
-        bool pending = _direct.Count > 0 || SaveLink.ReceivedCount(m) < received.Length || OwedItems.Next(m) != null;
         string? blocked = WhyNotSafe(m);
         if (blocked == null && SaveLink.Claim(m) != SaveLink.Status.ThisSeed) blocked = "save not linked to this seed";
         if (blocked != null)
         {
-            ReportStuck(pending, blocked, frame);
+            ReportStuck(_direct.Count > 0 || SaveLink.ReceivedCount(m) < received.Length || OwedItems.Next(m) != null, blocked, frame);
             return;
         }
         _waitingSince = -1;
+
+        if (SeedPlan.Ready)
+        {
+            if (OwedItems.Next(m) is { } owed)
+            {
+                Give(m, owed.Item);
+                owed.Given.Set(m);
+                _lastGrantFrame = frame;
+                Announce($"Got {ApClient.ItemName(owed.Item, ApClient.Slot)} ({owed.Loc.Name})");
+                return;
+            }
+            GiveLost(m);
+        }
 
         int given = SaveLink.ReceivedCount(m);
         if (given < received.Length)
@@ -94,16 +109,23 @@ static class ItemGiver
             Give(m, id);
             _lastGrantFrame = frame;
             Announce($"Got {ApClient.ItemName(id, ApClient.Slot)} ({why})");
-            return;
         }
+    }
 
-        if (SeedPlan.Ready && OwedItems.Next(m) is { } owed)
+    // All at once, with one message.
+    static void GiveLost(IMemory m)
+    {
+        int count = 0;
+        string last = "";
+        foreach (var (loc, item) in Spots.Now.Own)
         {
-            Give(m, owed.Item);
-            OwedItems.MarkGiven(m, owed);
-            _lastGrantFrame = frame;
-            Announce($"Got {ApClient.ItemName(owed.Item, ApClient.Slot)} ({owed.Why})");
+            if (!LostItems.Take(m, loc, item)) continue;
+            Give(m, item);
+            count++;
+            last = ApClient.ItemName(item, ApClient.Slot);
+            Log.Info($"restored {last} ({loc.Name})");
         }
+        if (count > 0) ApClient.ShowToast("Archipelago", count == 1 ? $"Restored {last}" : $"Restored {count} items");
     }
 
     // Whether this item is part of a burst, whose other items don't get a message of their own: one says how many

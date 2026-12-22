@@ -174,10 +174,12 @@ static class GameRules
     const int ChapelStatue = 0x60, ColosseumToChapel = 0xB1;
     const int CastleEntranceAfterAlchemyLab = 0x07; // NP3
 
+    static readonly int[] Shortcuts = [EntranceToCaverns, EntranceToMarble, EntranceWarp, ChapelStatue, ColosseumToChapel];
+
     static void OpenShortcuts(IMemory m, int stage)
     {
         if (ApClient.OptionInt("open_shortcuts") > 0)
-            foreach (int flag in new[] { EntranceToCaverns, EntranceToMarble, EntranceWarp, ChapelStatue, ColosseumToChapel })
+            foreach (int flag in Shortcuts)
                 SetFlag(m, flag);
 
         // open_after_alchemy_lab (1): from the entrance after visiting the Alchemy Laboratory; open_from_start (2).

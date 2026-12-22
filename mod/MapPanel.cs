@@ -43,8 +43,20 @@ public sealed class MapPanel : IPanel
     uint _castleTexture, _invertedTexture;
     bool _texturesTried;
 
-    // Locations by (inverted castle, x, y) for this seed.
-    Dictionary<(bool Inverted, int X, int Y), List<long>> _spots = [];
+    // A map cell with locations of this seed.
+    sealed class Spot(bool inverted, int x, int y)
+    {
+        public readonly bool Inverted = inverted;
+        public readonly int X = x, Y = y;
+        public readonly List<long> Ids = [];
+        public int Open;          // not checked yet
+        public uint Colour;
+        public string Count = ""; // of the open ones, when more than one
+    }
+
+    // Worked out again when something in the seed changes (ApClient.Revision).
+    List<Spot> _spots = [];
+    string _checkedText = "", _reachText = "";
     int _spotsFor = -1;
 
     public MapPanel()
@@ -126,24 +138,14 @@ public sealed class MapPanel : IPanel
 
     void DrawSummary()
     {
-        var reachable = MapLogic.Reachable;
         bool logic = MapLogic.Available;
-        int left = 0, inLogic = 0, enemies = 0, enemiesInLogic = 0;
-        foreach (var loc in LocationData.All)
-        {
-            if (!ApClient.IsMissing(loc.Id)) continue;
-            bool reach = reachable.Contains(loc.Id);
-            if (loc.Kind == Detect.Enemy) { enemies++; if (reach) enemiesInLogic++; }
-            else { left++; if (reach) inLogic++; }
-        }
-
-        ImGui.Text($"{ApClient.CheckedCount} / {ApClient.LocationCount} checked");
+        ImGui.Text(_checkedText);
         if (logic)
         {
             ImGui.SameLine();
             ImGui.TextDisabled("|");
             ImGui.SameLine();
-            ImGui.Text($"{inLogic} / {left} in reach" + (enemies > 0 ? $", enemies {enemiesInLogic} / {enemies}" : ""));
+            ImGui.Text(_reachText);
         }
 
         // The colours explained, with the other window options.
@@ -203,18 +205,17 @@ public sealed class MapPanel : IPanel
 
         // Explored rooms filled, their walls bright; the rest of the castle's walls faint (Show unexplored rooms)
         // or not drawn, as on the pause map.
-        var explored = Explored(inverted);
-        var exploredCells = explored.ToHashSet();
-        foreach (var (x, y) in explored) draw.AddRectFilled(Corner(x, y), Corner(x, y) + new Vector2(cell, cell), fill);
+        RefreshExplored(inverted);
+        foreach (var (x, y, cells) in _exploredRuns) draw.AddRectFilled(Corner(x, y), Corner(x, y) + new Vector2(cell * cells, cell), fill);
         uint texture = inverted ? _invertedTexture : _castleTexture;
         if (texture != 0)
         {
             if (_showUnexplored) draw.AddImage(Gui.Tex(texture), origin, origin + size, Vector2.Zero, Vector2.One, UnexploredWalls);
-            foreach (var (x, y) in explored)
+            foreach (var (x, y, cells) in _exploredRuns)
             {
                 var uv0 = new Vector2(x * CellPixels / ImageWidth, ((y - shift) * CellPixels - TopCut) / ImageHeight);
-                var uv1 = uv0 + new Vector2(CellPixels / ImageWidth, CellPixels / ImageHeight);
-                draw.AddImage(Gui.Tex(texture), Corner(x, y), Corner(x, y) + new Vector2(cell, cell), uv0, uv1, walls);
+                var uv1 = uv0 + new Vector2(cells * CellPixels / ImageWidth, CellPixels / ImageHeight);
+                draw.AddImage(Gui.Tex(texture), Corner(x, y), Corner(x, y) + new Vector2(cell * cells, cell), uv0, uv1, walls);
             }
         }
         else draw.AddText(origin + new Vector2(8, 8), 0xFFFFFFFF, "(the recomp's castle map image couldn't be loaded)");
@@ -230,37 +231,27 @@ public sealed class MapPanel : IPanel
         }
 
         // Locations.
-        var reachable = MapLogic.Reachable;
-        bool logic = MapLogic.Available;
         var mouse = ImGui.GetMousePos();
         bool mouseOnMap = ImGui.IsWindowHovered() && mouse.X >= origin.X && mouse.Y >= origin.Y
                           && mouse.X < origin.X + size.X && mouse.Y < origin.Y + size.Y;
         List<long>? hovered = null;
         float radius = MathF.Max(3f, cell * 0.42f);
-        foreach (var ((spotInverted, x, y), ids) in _spots)
+        foreach (var spot in _spots)
         {
-            if (spotInverted != inverted) continue;
-            if (!_showUnexplored && !exploredCells.Contains((x, y))) continue; // revealed with its room
-            var open = ids.Where(ApClient.IsMissing).ToList();
-            if (open.Count == 0 && !_showChecked) continue;
-            uint colour = open.Count == 0 ? Checked
-                : !logic ? NoLogic
-                : open.Any(reachable.Contains) ? InLogic
-                : OutOfLogic;
-            var centre = Corner(x, y) + new Vector2(cell / 2, cell / 2);
+            if (spot.Inverted != inverted) continue;
+            if (!_showUnexplored && !_explored[spot.Y * MapSize + spot.X]) continue; // revealed with its room
+            if (spot.Open == 0 && !_showChecked) continue;
+            var centre = Corner(spot.X, spot.Y) + new Vector2(cell / 2, cell / 2);
             draw.AddCircleFilled(centre, radius + 1.5f, DotOutline);
-            draw.AddCircleFilled(centre, radius, colour);
-            if (open.Count > 1 && radius >= 6)
-            {
-                string count = open.Count.ToString();
-                draw.AddText(centre - ImGui.CalcTextSize(count) / 2, DotOutline, count);
-            }
-            if (mouseOnMap && Vector2.Distance(mouse, centre) <= radius + 2) hovered = ids;
+            draw.AddCircleFilled(centre, radius, spot.Colour);
+            if (spot.Count.Length > 0 && radius >= 6)
+                draw.AddText(centre - ImGui.CalcTextSize(spot.Count) / 2, DotOutline, spot.Count);
+            if (mouseOnMap && Vector2.Distance(mouse, centre) <= radius + 2) hovered = spot.Ids;
         }
 
         draw.PopClipRect();
         ImGui.Dummy(size);
-        if (hovered != null) DrawTooltip(hovered, reachable, logic);
+        if (hovered != null) DrawTooltip(hovered, MapLogic.Reachable, MapLogic.Available);
         DrawHintMenu(hovered);
     }
 
@@ -305,16 +296,39 @@ public sealed class MapPanel : IPanel
 
     void RefreshSpots()
     {
-        if (_spotsFor == ApClient.ConnectionId) return;
-        _spotsFor = ApClient.ConnectionId;
-        _spots = [];
+        int revision = ApClient.Revision;
+        if (_spotsFor == revision) return;
+        _spotsFor = revision;
+        var reachable = MapLogic.Reachable;
+        bool logic = MapLogic.Available;
+
+        var spots = new Dictionary<(bool Inverted, int X, int Y), Spot>();
         foreach (var (id, (x, y, stage)) in MapData.Cells)
         {
-            if (!ApClient.IsMissing(id) && !ApClient.IsChecked(id)) continue; // not in this seed
-            var key = ((stage & InvertedStageBit) != 0, (int)x, (int)y);
-            if (!_spots.TryGetValue(key, out var list)) _spots[key] = list = [];
-            list.Add(id);
+            bool open = ApClient.IsMissing(id);
+            if (!open && !ApClient.IsChecked(id)) continue; // not in this seed
+            var key = (Inverted: (stage & InvertedStageBit) != 0, X: (int)x, Y: (int)y);
+            if (!spots.TryGetValue(key, out var spot)) spots[key] = spot = new(key.Inverted, key.X, key.Y) { Colour = Checked };
+            spot.Ids.Add(id);
+            if (!open) continue;
+            spot.Open++;
+            if (spot.Open > 1) spot.Count = spot.Open.ToString();
+            if (!logic) spot.Colour = NoLogic;
+            else if (reachable.Contains(id)) spot.Colour = InLogic;
+            else if (spot.Colour != InLogic) spot.Colour = OutOfLogic;
         }
+        _spots = [.. spots.Values];
+
+        int left = 0, inLogic = 0, enemies = 0, enemiesInLogic = 0;
+        foreach (var loc in LocationData.All)
+        {
+            if (!ApClient.IsMissing(loc.Id)) continue;
+            bool reach = reachable.Contains(loc.Id);
+            if (loc.Kind == Detect.Enemy) { enemies++; if (reach) enemiesInLogic++; }
+            else { left++; if (reach) inLogic++; }
+        }
+        _checkedText = $"{ApClient.CheckedCount} / {ApClient.LocationCount} checked";
+        _reachText = $"{inLogic} / {left} in reach" + (enemies > 0 ? $", enemies {enemiesInLogic} / {enemies}" : "");
     }
 
     // ---- the game's map data ----
@@ -323,21 +337,41 @@ public sealed class MapPanel : IPanel
     // inverted castle's from 0x400 (DRA func_800F2014 marks a cell). Its y is the room table's (no shift).
     const uint ExploredAddr = 0x8006BB74;
     const uint InvertedOffset = 0x400;
+    const int MapSize = 64, ExploredEvery = 10; // frames between looks
 
-    static List<(int X, int Y)> Explored(bool inverted)
+    readonly bool[] _explored = new bool[MapSize * MapSize];
+    readonly List<(int X, int Y, int Cells)> _exploredRuns = []; // neighbouring cells of a row in one
+    int _exploredAge;
+    bool _exploredInverted;
+
+    void RefreshExplored(bool inverted)
     {
-        var cells = new List<(int, int)>();
+        if (_exploredAge > 0 && _exploredInverted == inverted)
+        {
+            _exploredAge = (_exploredAge + 1) % ExploredEvery;
+            return;
+        }
+        _exploredAge = 1;
+        _exploredInverted = inverted;
+        Array.Clear(_explored);
+        _exploredRuns.Clear();
         var m = RecompOne.Runtime.Runtime.Mem;
-        if (m == null || !Game.Available) return cells;
+        if (m == null || !Game.Available) return;
         uint start = ExploredAddr + (inverted ? InvertedOffset : 0);
-        for (int i = 0; i < 64 * 16; i++)
+        for (int i = 0; i < MapSize * MapSize / 4; i++)
         {
             int bits = m.ReadU8(start + (uint)i);
             if (bits == 0) continue;
             for (int k = 0; k < 4; k++)
-                if ((bits >> ((3 - k) * 2) & 3) != 0) cells.Add(((i & 15) * 4 + k, i >> 4));
+                if ((bits >> ((3 - k) * 2) & 3) != 0) _explored[i * 4 + k] = true;
         }
-        return cells;
+        for (int y = 0; y < MapSize; y++)
+            for (int x = 0; x < MapSize; x++)
+            {
+                int from = x;
+                while (x < MapSize && _explored[y * MapSize + x]) x++;
+                if (x > from) _exploredRuns.Add((from, y, x - from));
+            }
     }
 
     // The seed's map colours (map_color; Rom.py map_color writes these PlayStation colours): room fill and

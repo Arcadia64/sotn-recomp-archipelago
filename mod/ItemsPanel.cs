@@ -24,6 +24,7 @@ public sealed class ItemsPanel : IPanel
     bool _all;
 
     static readonly long[] Relics = [.. Enumerable.Range(300, 18).Select(i => (long)i)];   // Soul of bat .. Merman statue
+    static readonly long[] CastleRelics = [.. Relics.Where(i => i is not (ForceOfEcho or GasCloud))]; // the two are in the inverted castle
     static readonly long[] VladRelics = [325, 326, 327, 328, 329];
     static readonly long[] KeyItems = [203, 183, 241, 242];                                // Holy glasses, Spike breaker, Gold and Silver rings
     static readonly long[] Cards = [318, 319, 320, 321, 322];
@@ -75,7 +76,7 @@ public sealed class ItemsPanel : IPanel
             if (UiOptions.Show) DrawControls(have.FromSave);
             // With goal defeat_richter these relics stay in the inverted castle: not in the seed.
             bool inverted = !CheckTracker.RichterIsGoal;
-            Group("Relics", "relics", inverted ? Relics : [.. Relics.Where(i => i is not (ForceOfEcho or GasCloud))], have, true);
+            Group("Relics", "relics", inverted ? Relics : CastleRelics, have, true);
             if (inverted) Group("Relics of Vlad", "vlad", VladRelics, have, true);
             Group("Key items", "keyitems", KeyItems, have, true);
             Group("Familiar cards", "cards", Cards, have, true);
@@ -113,7 +114,7 @@ public sealed class ItemsPanel : IPanel
 
     void Group(string title, string id, long[] items, Owned have, bool defaultOpen)
     {
-        if (!UiOptions.Section($"{title}  {items.Count(have.Has)} of {items.Length}", id, defaultOpen)) return;
+        if (!UiOptions.Section(have.Title(title, id, items), id, defaultOpen)) return;
         float size = _iconSize;
         float spacing = ImGui.GetStyle().ItemSpacing.X;
         float avail = ImGui.GetContentRegionAvail().X;
@@ -128,6 +129,11 @@ public sealed class ItemsPanel : IPanel
 
     static void Tile(long id, Owned have, float size)
     {
+        if (!ImGui.IsRectVisible(new Vector2(size, size))) // scrolled out of view
+        {
+            ImGui.Dummy(new Vector2(size, size));
+            return;
+        }
         string name = ItemData.Get(id)?.Name ?? $"Item {id}";
         bool owned = have.Has(id);
         var draw = ImGui.GetWindowDrawList();
@@ -161,12 +167,15 @@ public sealed class ItemsPanel : IPanel
         if (ImGui.IsItemHovered()) Tooltip(id, name, owned, have);
 
         // Right-click an item you don't have: ask the server where it is (!hint, costs hint points).
-        if (!owned && ImGui.BeginPopupContextItem($"##hint{id}"))
+        if (owned) return;
+        ImGui.PushID((int)id);
+        if (ImGui.BeginPopupContextItem("##hint"))
         {
             if (ImGui.MenuItem($"Hint: {name}", "", false, ApClient.State == ConnectionState.Connected))
                 ApClient.Say($"!hint {name}");
             ImGui.EndPopup();
         }
+        ImGui.PopID();
     }
 
     static void Tooltip(long id, string name, bool owned, Owned have)
@@ -254,18 +263,34 @@ public sealed class ItemsPanel : IPanel
 
     sealed class Owned
     {
-        static (int Connection, int Received, int Checked) _for = (-1, -1, -1);
+        const int RefreshEvery = 10; // frames between looks at the save
+
+        static readonly Owned _now = new();
+        static int _age;
+        static int _for = -1;   // ApClient.Revision
         static Dictionary<long, List<string>> _sources = [];
 
         IMemory? _save;                                  // the save being played, when it's this seed's
         readonly Dictionary<long, int> _onTheWay = [];   // received, not given to the save yet
+        readonly Dictionary<long, int> _counts = [];     // looked up so far
+        readonly Dictionary<string, string> _titles = [];
         public bool FromSave => _save != null;
         public IMemory? Save => _save;
 
         public static Owned Get()
         {
+            if (_for == ApClient.Revision && _age > 0)
+            {
+                _age = (_age + 1) % RefreshEvery;
+                return _now;
+            }
+            _age = 1;
             RefreshSources();
-            var owned = new Owned();
+            var owned = _now;
+            owned._save = null;
+            owned._onTheWay.Clear();
+            owned._counts.Clear();
+            owned._titles.Clear();
             var m = RecompOne.Runtime.Runtime.Mem;
             if (m != null && Game.Available && m.ReadU8(Game.GameStateAddr) == (byte)GameState.Play
                 && SaveLink.Check(m) == SaveLink.Status.ThisSeed)
@@ -282,7 +307,18 @@ public sealed class ItemsPanel : IPanel
         public bool Has(long id) => Count(id) > 0;
 
         // How many you have: in the save (inventory and equipped) and on the way, or collected in Archipelago.
-        public int Count(long id) => _save is { } m ? InSave(m, id) + _onTheWay.GetValueOrDefault(id) : Collected(id);
+        public int Count(long id)
+        {
+            if (_counts.TryGetValue(id, out int count)) return count;
+            return _counts[id] = _save is { } m ? InSave(m, id) + _onTheWay.GetValueOrDefault(id) : Collected(id);
+        }
+
+        // A group's title, with how many of its items you have.
+        public string Title(string title, string id, long[] items)
+        {
+            if (_titles.TryGetValue(id, out var text)) return text;
+            return _titles[id] = $"{title}  {items.Count(Has)} of {items.Length}";
+        }
 
         // How many Archipelago has given you (vessels aren't kept in the save as items).
         public int Collected(long id) => _sources.TryGetValue(id, out var list) ? list.Count : 0;
@@ -292,10 +328,10 @@ public sealed class ItemsPanel : IPanel
         // Where each of this slot's items came from.
         static void RefreshSources()
         {
+            int revision = ApClient.Revision;
+            if (revision == _for) return;
+            _for = revision;
             var received = ApClient.Received;
-            var key = (ApClient.ConnectionId, received.Length, ApClient.CheckedCount);
-            if (key == _for) return;
-            _for = key;
             int slot = ApClient.Slot;
             var sources = new Dictionary<long, List<string>>();
             void Add(long item, string text)

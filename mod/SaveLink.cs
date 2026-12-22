@@ -21,16 +21,22 @@ static class SaveLink
 
     static uint Addr(int flag) => Progress.CastleFlagsAddr + (uint)flag;
 
+    static (string Seed, int Slot) _hashFor;
+    static uint _hash;
+
     public static uint ExpectedHash()
     {
+        var now = (ApClient.SeedName, ApClient.Slot);
+        if (_hash != 0 && now == _hashFor) return _hash;
         // FNV-1a over "seed:slot"; never 0 so 0 can mean "not linked".
         uint h = 2166136261;
-        foreach (char ch in $"{ApClient.SeedName}:{ApClient.Slot}")
+        foreach (char ch in $"{now.SeedName}:{now.Slot}")
         {
             h ^= ch;
             h *= 16777619;
         }
-        return h == 0 ? 1 : h;
+        _hashFor = now;
+        return _hash = h == 0 ? 1 : h;
     }
 
     // The seed fingerprint the save in RAM holds (0 = not linked).

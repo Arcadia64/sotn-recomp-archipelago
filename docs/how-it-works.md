@@ -16,7 +16,7 @@ out itself:
 
 What the mod can't work out is the seed's random rolls: enemy stats, drops, shop stock and prices, colours, music,
 starting equipment and so on. Those go into the slot data, packed into one string. A seed without any of those
-options sends only its options.
+options sends only the options the mod or PopTracker reads.
 
 The logic is written with Archipelago's Rule Builder. The mod has a copy of the rules for its map, also made when
 the mod is built: this version's and the earlier ones'. The slot data has a short fingerprint of the rules, which
@@ -44,6 +44,10 @@ Items from other players are given one at a time, and only during normal gamepla
 room transitions). The number already given is stored in your save, so loading an older save gets you everything
 back.
 
+The server doesn't send your own items back, so the mod compares the save with the locations you've checked: a relic
+you don't have, a floor item that isn't picked up or an enemy whose item wasn't given is given again. Bosses, walls and
+the shop still have their items in that save, so those aren't.
+
 ## Saves
 
 The mod uses a few unused bytes in your save to store:
@@ -66,6 +70,7 @@ already gone off are counted in the offline copy, not the save, so loading an ol
 - Network: only the AP server you connect to. No downloads, updates or telemetry.
 - Files:
   - `archipelago-seeds`: the last 10 seeds;
+  - `%LOCALAPPDATA%\Archipelago\Cache\datapackage`: item and location names, shared with Archipelago's own clients;
   - the recomp's settings file (`interface.ini`, or `settings.json` from 1.0): its settings;
   - `mods\.cache`: the compiled mod.
 - Your save: just the bytes listed above.
@@ -80,6 +85,7 @@ already gone off are counted in the offline copy, not the save, so loading an ol
 - what the mod builds from a seed (placement, option tweaks and rolls) is byte for byte the apworld's whole patch;
 - the map's logic matches Archipelago's;
 - every option generates;
+- playing, dying and loading an older save loses no item and gives none twice;
 - progression balancing doesn't break anything.
 
 See [TESTING.md](../TESTING.md).

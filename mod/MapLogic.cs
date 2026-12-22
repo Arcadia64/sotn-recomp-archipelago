@@ -15,7 +15,7 @@ static class MapLogic
     static LogicData.SeedRules? _rules;
     static bool _otherVersion;
     static int _rulesFor = -1;
-    static (int Connection, int Received, int Checked) _computedFor = (-1, -1, -1);
+    static int _computedFor = -1;   // ApClient.Revision
     static HashSet<long> _reachable = [];
 
     // Whether the logic of this seed is known (not for a seed whose world this mod can't read).
@@ -51,13 +51,12 @@ static class MapLogic
             if (_otherVersion)
                 Log.Error($"map: this mod doesn't have this seed's logic ({fingerprint}; its own is {LogicData.Fingerprint}): the world is a version the mod doesn't know, likely a newer one, so the map doesn't show what's in reach");
             _rulesFor = connection;
-            _computedFor = (-1, -1, -1);
+            _computedFor = -1;
         }
-        var received = ApClient.Received;
-        var key = (connection, received.Length, ApClient.CheckedCount);
-        if (key == _computedFor) return;
-        _computedFor = key;
-        _reachable = _rules == null ? [] : LogicData.Reachable(_rules, Items(received));
+        int revision = ApClient.Revision;
+        if (revision == _computedFor) return;
+        _computedFor = revision;
+        _reachable = _rules == null ? [] : LogicData.Reachable(_rules, Items(ApClient.Received));
     }
 
     // What the player has: everything the server sent (other worlds' finds, starting items) and our own
