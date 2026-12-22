@@ -90,7 +90,7 @@ LOCATION_GROUPS: Dict[str, Set[str]] = {
         'Anti-Chapel Tower 1 - Bottom Item',
         'Anti-Chapel Tower 1 - Red Vase',
         'Anti-Chapel Tower 2 - Bottom Item',
-        'Anti-Chapel Tower 3  - Bottom Item',
+        'Anti-Chapel Tower 3 - Bottom Item',
         'Anti-Chapel Tower 3 - Red Vase',
         'Anti-Chapel Tower 3 - Yellow Vase',
     },

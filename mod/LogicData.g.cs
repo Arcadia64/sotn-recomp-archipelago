@@ -5,7 +5,7 @@ namespace SotnArchipelago;
 static partial class LogicData
 {
     // Which rules these are (the world's Regions.logic_fingerprint, which a seed has in its slot data).
-    public const string Fingerprint = "b46c8ae0733b";
+    public const string Fingerprint = "7dd4a0bab1e3";
     public const string Start = "Menu";
 
     // A rule holds if any of its alternatives does: the player has all its items, and the seed's options
@@ -357,7 +357,7 @@ static partial class LogicData
         (246, "Anti-Chapel", 0), // Anti-Chapel Stairs - Red Vase Alcove 4
         (247, "Anti-Chapel", 0), // Anti-Chapel Stairs - Red Vase Alcove 2
         (248, "Anti-Chapel", 0), // Anti-Chapel Stairs - Red Vase Alcove 1
-        (249, "Anti-Chapel", 0), // Anti-Chapel Tower 3  - Bottom Item
+        (249, "Anti-Chapel", 0), // Anti-Chapel Tower 3 - Bottom Item
         (250, "Anti-Chapel", 0), // Anti-Chapel Tower 3 - Yellow Vase
         (251, "Anti-Chapel", 0), // Anti-Chapel Tower 3 - Red Vase
         (252, "Anti-Chapel", 0), // Anti-Chapel Tower 2 - Bottom Item
@@ -560,7 +560,7 @@ static partial class LogicData
         (449, "Upper Clock Tower", 37), // Enemysanity - Skull lord
         (450, "Royal Chapel", 37), // Enemysanity - Black crow
         (451, "Royal Chapel", 37), // Enemysanity - Blue raven
-        (452, "Long Library", 37), // Enemysanity - Corpseweed
+        (452, "Long Library", 38), // Enemysanity - Corpseweed
         (453, "Upper Clock Tower", 37), // Enemysanity - Flail guard
         (454, "Upper Castle Keep", 37), // Enemysanity - Flea rider
         (455, "Lower Olrox's Quarters", 37), // Enemysanity - Spectral sword
@@ -655,6 +655,11 @@ static partial class LogicData
     // exits if they aren't the ones above, and the locations whose region or rule isn't.
     public static readonly EarlierRules[] Earlier =
     [
+        new("b46c8ae0733b", "0.6.1",
+            null,
+            [
+                (452, "Long Library", 37), // Enemysanity - Corpseweed
+            ]),
         new("4af1e31e47b4", "0.6.0",
             [
                 ("Menu", "Castle Entrance", 0),
@@ -704,6 +709,7 @@ static partial class LogicData
                 (113, "Castle Entrance", 7), // Entrance - Attic Above Mermans
                 (142, "Upper Underground Caverns", 43), // Underground Caverns Ice Area - On Alcove
                 (152, "Upper Underground Caverns", 0), // Underground Caverns - Waterfall Upper Item
+                (452, "Long Library", 37), // Enemysanity - Corpseweed
             ]),
     ];
 

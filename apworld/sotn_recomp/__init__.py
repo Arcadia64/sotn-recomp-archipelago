@@ -1,15 +1,14 @@
-from typing import ClassVar, Dict, Tuple, Any, List
+from typing import ClassVar, Dict, Any, List
 
 import typing, os
 from worlds.AutoWorld import WebWorld, World
-from BaseClasses import Tutorial, MultiWorld, ItemClassification, Item
-from Options import AssembleOptions
+from BaseClasses import Tutorial, ItemClassification, Item
 
 from .Items import SotnItem, items, relic_table, item_id_to_name, JUNK_ITEMS, swap_in_powerful
 from .Locations import locations, SotnLocation, KILL_DRACULA, DEFEAT_RICHTER, INVERTED_RELICS
 from .Regions import create_regions, logic_fingerprint
 from .Rules import BOSSES, set_rules
-from .Options import SOTNOptions, StartingArea, has_inverted_castle, sotn_option_groups
+from .Options import SLOT_DATA_OPTIONS, SOTNOptions, StartingArea, has_inverted_castle, sotn_option_groups
 from .Rom import SotnPatchData, write_tokens
 from .Recomp import recomp_payload
 from .Groups import ITEM_GROUPS, LOCATION_GROUPS
@@ -34,6 +33,7 @@ class SotnWeb(WebWorld):
     )
 
     tutorials = [setup]
+    bug_report_page = "https://github.com/Arcadia64/sotn-recomp-archipelago/issues"
     option_groups = sotn_option_groups
     # Ready-made option sets: "Generate Template Options" writes a file for each. The two starts are after
     # sotn.io's Nimble and Lycanthrope presets, as far as starting relics go.
@@ -63,8 +63,6 @@ class SotnWorld(World):
     web: ClassVar[WebWorld] = SotnWeb()
     options_dataclass = SOTNOptions
     options: SOTNOptions
-    data_version: ClassVar[int] = 1
-    required_client_version: Tuple[int, int, int] = (0, 4, 5)
     extra_add: List[str]
     sotn_patch: SotnPatchData
 
@@ -73,13 +71,6 @@ class SotnWorld(World):
 
     item_name_to_id: ClassVar[Dict[str, int]] = {name: data["id"] for name, data in items.items()}
     location_name_to_id: ClassVar[Dict[str, int]] = {name: data["ap_id"] for name, data in locations.items()}
-
-    def __init__(self, world: MultiWorld, player: int):
-        super().__init__(world, player)
-
-    @classmethod
-    def stage_assert_generate(cls, _multiworld: MultiWorld) -> None:
-        pass
 
     def generate_early(self) -> None:
         # Per world: upstream kept this as a class list and popped from it, so a second SotN slot
@@ -97,7 +88,8 @@ class SotnWorld(World):
         if name == "Holy glasses" and not has_inverted_castle(self.options):
             classification = ItemClassification.useful
         # Upstream changed the shared item table, making Faerie scroll progression for every SotN slot.
-        if name == "Faerie scroll" and self.options.enemysanity.value and self.options.enemysanity_needs_faerie_scroll.value:
+        if (name == "Faerie scroll" and self.options.enemysanity.value
+                and self.options.enemysanity_needs_faerie_scroll.value):
             classification = ItemClassification.progression
         return SotnItem(name, classification, data["id"], self.player)
 
@@ -240,13 +232,13 @@ class SotnWorld(World):
         write_tokens(self, self.sotn_patch)
 
     def fill_slot_data(self) -> Dict[str, Any]:
-        option_names: List[str] = [option_name for option_name in self.options_dataclass.type_hints
-                                   if option_name != "plando_items"]
-        slot_data = self.options.as_dict(*option_names)
-        # The names PopTracker's SotN pack reads (the upstream world's).
+        slot_data = self.options.as_dict(*SLOT_DATA_OPTIONS)
+        # What PopTracker's SotN pack reads, under the upstream world's names.
+        slot_data["item_pool"] = self.options.item_pool.value
         slot_data["open_no4"] = self.options.caverns_back_door.value
         slot_data["open_are"] = self.options.colosseum_back_door.value
         slot_data["boss_locations"] = self.options.boss_drops.value
+        slot_data["enemy_scroll"] = self.options.enemysanity_needs_faerie_scroll.value
         # This seed's random rolls, the one part of the game changes the mod can't work out itself (Recomp.py).
         slot_data["recomp"] = recomp_payload(self.sotn_patch)
         # Which rules this seed was made with: the mod's map has its own copy of them (Regions.py).

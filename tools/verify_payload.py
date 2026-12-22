@@ -139,7 +139,8 @@ def mod_plan(slot, scouts, slot_data):
         seed_path, out_path = os.path.join(tmp, "seed.json"), os.path.join(tmp, "out.json")
         with open(seed_path, "w") as f:
             json.dump({"slot": slot, "scouts": scouts, "slot_data": slot_data}, f)
-        subprocess.run(["dotnet", "run", "--project", os.path.join(ROOT, "tools", "placement-check"), "--",
+        built = ["--no-build"] if "PLACEMENT_CHECK_BUILT" in os.environ else []  # fuzz_options.py builds it once
+        subprocess.run(["dotnet", "run", *built, "--project", os.path.join(ROOT, "tools", "placement-check"), "--",
                         "plan", seed_path, out_path], check=True, capture_output=True)
         with open(out_path) as f:
             return json.load(f)

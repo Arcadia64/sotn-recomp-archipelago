@@ -2298,7 +2298,7 @@ locations = {
             "as_relic": {},
             "vanilla_item": "Javelin",
         },
-    "Anti-Chapel Tower 3  - Bottom Item":
+    "Anti-Chapel Tower 3 - Bottom Item":
         {
             "ap_id": 249,
             "zones": [ZONE["RDAI"]],

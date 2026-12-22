@@ -502,7 +502,7 @@ static partial class LocationData
             new(8, [new(0x26, 0x80180D3C)], [new(0x26, 0x80181EFA), new(0x26, 0x8018288E)], -1, -1, -1, -1, false, [], [], [], [], false, [0x8003BF30], 0)),
         new(248, "Anti-Chapel Stairs - Red Vase Alcove 1", Detect.Loot, [0x8003BF30], 1, 0x00, [0x26], "Javelin", false,
             new(9, [new(0x26, 0x80180D3E)], [new(0x26, 0x80181ED2), new(0x26, 0x801828C0)], -1, -1, -1, -1, false, [], [], [], [], false, [0x8003BF30], 1)),
-        new(249, "Anti-Chapel Tower 3  - Bottom Item", Detect.Loot, [0x8003BF30], 2, 0x00, [0x26], "Manna prism", false,
+        new(249, "Anti-Chapel Tower 3 - Bottom Item", Detect.Loot, [0x8003BF30], 2, 0x00, [0x26], "Manna prism", false,
             new(10, [new(0x26, 0x80180D40)], [new(0x26, 0x80182364), new(0x26, 0x80182D66)], -1, -1, -1, -1, false, [], [], [], [], false, [0x8003BF30], 2)),
         new(250, "Anti-Chapel Tower 3 - Yellow Vase", Detect.Loot, [0x8003BF30], 3, 0x00, [0x26], "Smart potion", false,
             new(11, [new(0x26, 0x80180D42)], [new(0x26, 0x80182288), new(0x26, 0x80182D5C)], -1, -1, -1, -1, false, [], [], [], [], false, [0x8003BF30], 3)),

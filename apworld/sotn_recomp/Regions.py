@@ -5,6 +5,7 @@ tools/gen_logic_data.py writes them into the mod for its map.
 """
 import hashlib
 import json
+from functools import cache
 from typing import TYPE_CHECKING, Iterable, List, NamedTuple, Optional
 
 from BaseClasses import Region
@@ -179,6 +180,7 @@ def goal_location(inverted_castle: bool) -> tuple:
     return (KILL_DRACULA, "Reverse Center Cube") if inverted_castle else (DEFEAT_RICHTER, "Upper Castle Keep")
 
 
+@cache
 def logic_fingerprint() -> str:
     """A short hash of all the logic. It goes in slot data, and the mod has the one its copy of the rules was
     made from (mod/LogicData.g.cs): if they differ, the mod's map doesn't claim to know what's in reach."""

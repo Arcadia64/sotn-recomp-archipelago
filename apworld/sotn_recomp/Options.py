@@ -226,7 +226,7 @@ class DropRate(Choice):
 
 
 class EnemyDrops(Choice):
-    """What enemies drop.
+    """What enemies drop. Not checks.
     vanilla: the vanilla drops.
     shuffled: the vanilla drops, shuffled between enemies.
     same_type: each drop is a random item of the same kind (a weapon for a weapon, a potion for a potion...).
@@ -251,7 +251,7 @@ class EnemyDropsCanBeKeyItems(Toggle):
 
 
 class CandleDrops(Choice):
-    """What candles drop (not the ones with the Stopwatch).
+    """What candles drop (not the ones with the Stopwatch). Not checks.
     vanilla: the vanilla items.
     shuffled: the vanilla items, shuffled between candles.
     same_type: each is a random item of the same kind, never a key item.
@@ -275,7 +275,7 @@ class CandleDrops(Choice):
 # ---- Shop and equipment ----
 
 class ShopStock(Choice):
-    """What the Librarian sells.
+    """What the Librarian sells. Not checks: only the item in the Jewel of open's place is one.
     vanilla: the vanilla stock.
     random_items: random items, which can be key items (extra copies, outside the logic).
     random_non_key_items: random items, never a key item."""
@@ -456,6 +456,16 @@ class SOTNOptions(PerGameCommonOptions):
     random_colors: RandomColors
     relic_surprise: RelicSurprise
     random_music: RandomMusic
+
+
+# The options the mod needs, sent in slot data (tools/fuzz_options.py checks this list against the mod's code).
+SLOT_DATA_OPTIONS = (
+    "goal", "all_bosses", "enemysanity", "enemysanity_needs_faerie_scroll", "disguise_traps", "caverns_back_door",
+    "colosseum_back_door", "open_shortcuts", "inverted_library_card", "skip_clock_tower_puzzle", "tricks_in_logic",
+    "no_logic", "difficulty", "drop_rate", "keep_starting_equipment", "skip_prologue", "infinite_wing_smash",
+    "magic_vessels", "no_screen_freezes", "fast_warp", "heal_at_save_rooms", "death_link", "map_color",
+    "alucard_palette", "cape_lining", "relic_surprise",
+)
 
 
 sotn_option_groups = [

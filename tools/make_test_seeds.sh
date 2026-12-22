@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
 # Generate the seeds the offline checks use, into ref/archipelago/test-output/{stock,fork}/.
-#   stock: fdelduque's unmodified AP world 0.8.16.1 (ref/ap-world/apworld-b08161/sotn.apworld), for
-#          tools/verify_placement.py (the mod's placement code vs that world's official patch)
-#   fork:  this repo's world (apworld/sotn_recomp), for tools/verify_payload.py (slot_data payload vs
-#          the world's own disc writes, which it saves next to the seed when SOTN_RECOMP_DEBUG_TOKENS is set)
+#   stock: fdelduque's unmodified AP world 0.8.16.1 (ref/ap-world/apworld-b08161/sotn.apworld), to compare with
+#   fork:  this repo's world (apworld/sotn_recomp), for tools/verify_placement.py and tools/verify_payload.py (the
+#          mod vs the world's own disc writes, saved next to the seed when SOTN_RECOMP_DEBUG_TOKENS is set)
 # The two worlds have different game names, so both stay installed in ref/archipelago/custom_worlds.
 # The same four players for both, under each world's game name and option names.
 # Usage (from the project folder): tools/make_test_seeds.sh [seed ...]   (default: 11 22 33)

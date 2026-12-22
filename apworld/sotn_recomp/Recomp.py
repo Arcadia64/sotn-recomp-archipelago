@@ -23,6 +23,7 @@ import base64
 import math
 import struct
 import zlib
+from bisect import bisect_right
 from typing import Dict, Iterable, List, Optional, Tuple
 
 from worlds.Files import APTokenTypes
@@ -58,14 +59,15 @@ OTHER_FILES = {
 SKIPPED_FILES = {"WARNING"}
 
 _ZONE_KEYS = {v: k for k, v in ZONE.items()}
-_ZONE_SPANS = [
+# (first disc byte, end, key) for each file, in disc order. They start at the first sector's data.
+_SPANS = sorted([
     (zone["pos"], zone["pos"] + math.ceil(zone["len"] / SECTOR_DATA) * SECTOR, _ZONE_KEYS[num])
     for num, zone in zones.items() if "pos" in zone and "len" in zone
-]
-# (first disc byte, end, key) for files whose data starts SECTOR_HEADER into their first sector.
-_SECTOR_SPANS = [(DRA_LBA * SECTOR, (DRA_LBA + math.ceil(DRA_SIZE / SECTOR_DATA)) * SECTOR, "DRA")] + [
-    (lba * SECTOR, (lba + math.ceil(size / SECTOR_DATA)) * SECTOR, key) for key, (lba, size) in OTHER_FILES.items()
-]
+] + [
+    (lba * SECTOR + SECTOR_HEADER, (lba + math.ceil(size / SECTOR_DATA)) * SECTOR + SECTOR_HEADER, key)
+    for key, (lba, size) in {"DRA": (DRA_LBA, DRA_SIZE), **OTHER_FILES}.items()
+])
+_STARTS = [start for start, _, _ in _SPANS]
 
 FileBytes = Dict[str, Dict[int, int]]  # file key -> offset in the file -> byte
 
@@ -73,16 +75,11 @@ FileBytes = Dict[str, Dict[int, int]]  # file key -> offset in the file -> byte
 def disc_to_file(offset: int) -> Optional[Tuple[str, int]]:
     """(file key, offset in file) for a raw disc-image offset; None for a sector's EDC/ECC or header
     bytes, which are not file data (recalculated when patching, so a write there has no effect)."""
-    for start, end, key in _ZONE_SPANS:
-        if start <= offset < end:
-            sector, within = divmod(offset - start, SECTOR)
-            return (key, sector * SECTOR_DATA + within) if within < SECTOR_DATA else None
-    for start, end, key in _SECTOR_SPANS:
-        if start <= offset < end:
-            sector, within = divmod(offset - start, SECTOR)
-            within -= SECTOR_HEADER
-            return (key, sector * SECTOR_DATA + within) if 0 <= within < SECTOR_DATA else None
-    return "BIN", offset
+    start, end, key = _SPANS[max(bisect_right(_STARTS, offset) - 1, 0)]
+    if not start <= offset < end:
+        return "BIN", offset
+    sector, within = divmod(offset - start, SECTOR)
+    return (key, sector * SECTOR_DATA + within) if within < SECTOR_DATA else None
 
 
 def _in_seed_block(key: str, disc_offset: int, file_offset: int) -> bool:
@@ -100,6 +97,15 @@ def file_bytes(tokens: Iterable[tuple]) -> FileBytes:
     for token_type, offset, data in tokens:
         if token_type != APTokenTypes.WRITE:
             raise ValueError(f"token type {token_type} at 0x{offset:X} not supported by the recomp payload")
+        where = disc_to_file(offset)
+        if where is not None:
+            key, file_offset = where
+            in_one_sector = file_offset % SECTOR_DATA + len(data) <= SECTOR_DATA
+            used_whole = key not in ("BIN", "SEL", *SKIPPED_FILES) and not (
+                key == "DRA" and file_offset < SEED_BLOCK[1] and file_offset + len(data) > SEED_BLOCK[0])
+            if in_one_sector and used_whole:  # nearly every write
+                by_file.setdefault(key, {}).update(enumerate(data, file_offset))  # later tokens win, as when patching
+                continue
         for i, byte in enumerate(data):
             where = disc_to_file(offset + i)
             if where is None:
@@ -109,7 +115,7 @@ def file_bytes(tokens: Iterable[tuple]) -> FileBytes:
                 continue
             if key == "BIN":
                 raise ValueError(f"write at disc offset 0x{offset + i:X} is in no file the recomp payload knows")
-            by_file.setdefault(key, {})[file_offset] = byte  # later tokens win, as when patching
+            by_file.setdefault(key, {})[file_offset] = byte
     return by_file
 
 

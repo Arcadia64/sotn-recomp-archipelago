@@ -9,17 +9,21 @@ the tested slot and a default second slot (so other players' items are in the mi
     (every enemy definition in DRA), the per-stage global drop tables, candles (read as params & 0xFFF), the
     two scripted Bone Scimitar drops (must be items), and starting equipment (in range for its slot).
 Values are decoded from the world's disc writes (written next to the seed with SOTN_RECOMP_DEBUG_TOKENS).
+First, slot data (Options.py, SLOT_DATA_OPTIONS) must have exactly the options the mod's code reads.
 
 Usage: ref/archipelago/.venv/Scripts/python.exe tools/fuzz_options.py [random combinations, default 4]
 """
+import glob
 import importlib
 import os
 import random
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 AP = os.path.join(ROOT, "ref", "archipelago")
@@ -63,6 +67,21 @@ def yaml_value(cls, value):
     if issubclass(cls, Toggle):
         return "true" if value else "false"
     return str(value)
+
+
+def check_slot_data(sent):
+    """The options in slot data against the ones the mod reads."""
+    read = set()
+    for path in glob.glob(os.path.join(ROOT, "mod", "*.cs")):
+        with open(path, encoding="utf-8") as f:
+            code = f.read()
+        read |= set(re.findall(r'OptionInt\("(\w+)"', code))
+        if os.path.basename(path) == "LogicData.g.cs":
+            read |= set(re.findall(r'\("(\w+)", Test\.', code))
+        if os.path.basename(path) == "OptionPatches.g.cs":
+            read |= set(re.findall(r'\("(\w+)", \d+\)', code))
+    problems = [f"the mod reads {name}, which isn't in slot data" for name in sorted(read - set(sent))]
+    return problems + [f"slot data has {name}, which the mod doesn't read" for name in sorted(set(sent) - read)]
 
 
 def check_drops(tokens, io, zones, rom_offset):
@@ -120,6 +139,8 @@ def main():
     extra = int(sys.argv[1]) if len(sys.argv) > 1 else 4
     subprocess.run(["py", "-3.12", os.path.join(ROOT, "tools", "build_apworld.py")], check=True, stdout=subprocess.DEVNULL)
     shutil.copy(os.path.join(ROOT, "dist", "sotn_recomp.apworld"), os.path.join(AP, "custom_worlds"))
+    subprocess.run(["dotnet", "build", os.path.join(ROOT, "tools", "placement-check")], check=True, stdout=subprocess.DEVNULL)
+    os.environ["PLACEMENT_CHECK_BUILT"] = "1"
 
     os.chdir(AP)
     sys.path.insert(0, AP)
@@ -132,15 +153,19 @@ def main():
     options = [(name, cls, option_values(cls)) for name, cls in world_type.options_dataclass.type_hints.items()
                if cls.__module__ == own and option_values(cls)]
 
+    slot_data_problems = check_slot_data(importlib.import_module(own).SLOT_DATA_OPTIONS)
+    print("slot data: " + ("; ".join(slot_data_problems) or "ok"))
+
     rng = random.Random(7)
     combos = [{name: values[(k + i) % len(values)] for i, (name, _, values) in enumerate(options)}
               for k in range(max(len(v) for _, _, v in options))]
     combos += [{name: rng.choice(values) for name, _, values in options} for _ in range(extra)]
     print(f"{len(options)} options, {len(combos)} seeds")
 
-    failures = 0
     work = tempfile.mkdtemp(prefix="sotn_fuzz_")
-    for k, combo in enumerate(combos):
+
+    def run_seed(k, combo):
+        """What to print for this seed, and whether it's ok."""
         players, output = os.path.join(work, f"p{k}"), os.path.join(work, f"o{k}")
         os.makedirs(players)
         os.makedirs(output)
@@ -155,14 +180,12 @@ def main():
         zips = [f for f in os.listdir(output) if f.endswith(".zip")]
         label = ", ".join(f"{n}={yaml_value(c, combo[n])}" for n, c, _ in options)
         if run.returncode != 0 or not zips:
-            failures += 1
             # The first exception (Archipelago then waits for Enter, which fails with EOFError).
             lines = (run.stdout + run.stderr).splitlines()
             error = next((line for line in lines if ("Error" in line or "Exception" in line) and "EOFError" not in line), None)
             where = [line.strip() for line in lines if line.strip().startswith("File ") and "sotn_recomp" in line]
-            print(f"seed {k}: GENERATION FAILED: {error or run.returncode}" + (f" at {where[-1]}" if where else "")
-                  + f"\n  {label}")
-            continue
+            return (f"seed {k}: GENERATION FAILED: {error or run.returncode}" + (f" at {where[-1]}" if where else "")
+                    + f"\n  {label}"), False
         seed = os.path.join(output, zips[0])
         payload = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "verify_payload.py"), seed],
                                  capture_output=True, text=True)
@@ -172,14 +195,16 @@ def main():
             for name in z.namelist():
                 if name.endswith(".sotn_tokens"):
                     problems += [f"{name.split('_P')[1].split('_')[0]}: {p}" for p in check_drops(decode_tokens(z.read(name)), io, zones, rom_offset)]
-        if problems:
-            failures += 1
-            print(f"seed {k}: {len(problems)} problem(s): {problems[:6]}\n  {label}")
-        else:
-            print(f"seed {k}: ok")
+        return (f"seed {k}: {len(problems)} problem(s): {problems[:6]}\n  {label}" if problems else f"seed {k}: ok"), not problems
+
+    failures = 0
+    with ThreadPoolExecutor(max(1, min(8, (os.cpu_count() or 2) // 3))) as pool:
+        for text, ok in pool.map(run_seed, range(len(combos)), combos):
+            print(text)
+            failures += not ok
     shutil.rmtree(work, ignore_errors=True)
     print(f"{len(combos) - failures}/{len(combos)} seeds ok")
-    sys.exit(1 if failures else 0)
+    sys.exit(1 if failures or slot_data_problems else 0)
 
 
 if __name__ == "__main__":

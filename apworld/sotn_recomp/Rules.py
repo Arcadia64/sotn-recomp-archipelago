@@ -6,6 +6,7 @@ options when generating, and tools/gen_logic_data.py writes the same rules into 
 
 Only progression items can be in a rule: Archipelago doesn't count anything else as collected.
 """
+from functools import cache
 from typing import TYPE_CHECKING, Dict, FrozenSet, Iterable, List, NamedTuple, Optional, Tuple
 
 from rule_builder.options import OptionFilter
@@ -81,6 +82,7 @@ LOCATION_RULES: Dict[str, Rule] = {
 
     # Enemies
     "CHI_Venus weed_enemy": DEMON,
+    "LIB_Corpseweed_enemy": JUMP,            # out of reach from the floor in the Library
     "LIB_Flea armor_enemy": JUMP,
     "LIB_Lesser demon_enemy": JUMP,
     "NO2_Olrox_enemy": FLYING & TRANSFORMATION,
@@ -293,6 +295,7 @@ def with_options(rule: Rule, when: Iterable[OptionFilter] = ()) -> Rule:
     return Filtered(rule, options=when) if when else rule
 
 
+@cache
 def location_rule(name: str) -> Rule:
     """What it takes to reach a location from inside its region."""
     rule = LOCATION_RULES.get(LOCATION_TO_ABREV.get(name, name), GOAL_RULES.get(name))
